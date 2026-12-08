@@ -31,7 +31,7 @@ function parseUtcMidnightDate(dateInput) {
  * Validates booking payload fields BEFORE hitting MongoDB.
  * Rejects invalid doctorId, past/invalid dates, invalid time slots, and invalid visit types with 400.
  */
-module.exports = (req, res, next) => {
+const validateAppointment = (req, res, next) => {
   const { doctorId, date, timeSlot, visitType } = req.body || {};
 
   if (!doctorId || !mongoose.isValidObjectId(doctorId)) {
@@ -77,3 +77,6 @@ module.exports = (req, res, next) => {
   req.normalizedDate = normalizedDate;
   return next();
 };
+
+validateAppointment.parseUtcMidnightDate = parseUtcMidnightDate;
+module.exports = validateAppointment;

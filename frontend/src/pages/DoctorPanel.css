@@ -1,7 +1,39 @@
 .doctor-panel-grid {
   display: grid;
-  grid-template-columns: 1.4fr 1fr;
+  grid-template-columns: 1.5fr 1fr;
   gap: 20px;
+  align-items: start;
+}
+
+.doctor-tools-header {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 12px;
+  margin-bottom: 12px;
+}
+
+.doctor-tools-header .card-title {
+  margin-bottom: 0;
+}
+
+.doctor-queue-count {
+  font-size: 13px;
+  font-weight: 500;
+  color: var(--muted);
+}
+
+.doctor-filters {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  flex-wrap: wrap;
+  margin-bottom: 16px;
+}
+
+.doctor-filter-select {
+  width: auto;
+  min-width: 165px;
 }
 
 .doctor-placeholder {
@@ -10,41 +42,150 @@
   background-color: var(--bg);
   color: var(--muted);
   font-size: 14px;
-  margin-bottom: 18px;
 }
 
-.doctor-stage-list {
-  list-style: none;
-  margin: 0;
-  padding: 0;
+.doctor-error-msg {
+  margin: 0 0 14px;
+  font-size: 14px;
+  font-weight: 600;
+  color: var(--danger);
+}
+
+.doctor-queue-list {
   display: flex;
   flex-direction: column;
-  gap: 10px;
+  gap: 12px;
 }
 
-.doctor-stage-item {
+.doctor-appt-row {
+  border: 1px solid var(--border);
+  border-radius: 16px;
+  padding: 16px;
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+
+.doctor-appt-top {
   display: flex;
   align-items: center;
   justify-content: space-between;
-  padding: 12px 14px;
-  border: 1px solid var(--border);
-  border-radius: 14px;
-  font-size: 14px;
+  gap: 12px;
 }
 
-.doctor-stage-name {
+.doctor-patient-info {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  min-width: 0;
+}
+
+.doctor-patient-text {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+}
+
+.doctor-patient-name {
+  font-size: 15px;
   font-weight: 600;
   color: var(--navy);
-  text-transform: capitalize;
 }
 
-.doctor-stage-desc {
+.doctor-appt-meta {
   font-size: 13px;
   color: var(--muted);
 }
 
+.doctor-appt-bottom {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  flex-wrap: wrap;
+  padding-top: 10px;
+  border-top: 1px solid var(--border);
+}
+
+.doctor-appt-schedule {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  flex-wrap: wrap;
+  font-size: 13px;
+  color: var(--navy);
+}
+
+.doctor-visit-label {
+  text-transform: capitalize;
+  color: var(--muted);
+}
+
+.doctor-appt-row .status-pill {
+  padding: 5px 12px;
+  border-radius: 999px;
+  font-size: 12px;
+  font-weight: 600;
+  text-transform: capitalize;
+  white-space: nowrap;
+}
+
+.doctor-appt-row .video-tag {
+  background-color: var(--lime);
+  color: var(--lime-text);
+  border-radius: 999px;
+  padding: 3px 9px;
+  font-size: 11px;
+  font-weight: 700;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+}
+
+.doctor-advance-btn {
+  height: 36px;
+  padding: 0 16px;
+  font-size: 13px;
+}
+
 .doctor-notes-card {
   background: linear-gradient(135deg, var(--sky-1), var(--sky-2));
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+}
+
+.doctor-metrics-grid {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 10px;
+}
+
+.doctor-metric-tile {
+  padding: 14px 12px;
+  border-radius: 14px;
+  background-color: var(--surface);
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+
+.doctor-metric-value {
+  font-size: 24px;
+  font-weight: 700;
+  color: var(--navy);
+  line-height: 1.1;
+}
+
+.doctor-metric-label {
+  font-size: 12px;
+  color: var(--muted);
+}
+
+.doctor-guidelines-heading {
+  margin: 4px 0 0;
+  font-size: 15px;
+  font-weight: 600;
+  color: var(--navy);
 }
 
 .doctor-notes-list {

@@ -18,6 +18,44 @@
   padding: 32px;
 }
 
+.login-top-link-row {
+  margin-bottom: 14px;
+}
+
+.login-back-link {
+  font-size: 13px;
+  font-weight: 600;
+  color: var(--muted);
+  transition: color 150ms ease;
+}
+
+.login-back-link:hover {
+  color: var(--navy);
+}
+
+.login-active-session {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  padding: 10px 14px;
+  border-radius: 14px;
+  background-color: var(--sky-1);
+  color: var(--navy);
+  font-size: 13px;
+  font-weight: 500;
+  margin-bottom: 18px;
+}
+
+.login-active-link {
+  font-weight: 700;
+  white-space: nowrap;
+}
+
+.login-active-link:hover {
+  text-decoration: underline;
+}
+
 .login-brand {
   display: flex;
   flex-direction: column;

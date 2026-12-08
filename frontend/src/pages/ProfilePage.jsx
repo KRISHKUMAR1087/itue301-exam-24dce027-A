@@ -3,7 +3,7 @@ import { Link, useNavigate } from 'react-router-dom';
 import { api } from '../api/client';
 import { useAuth } from '../context/AuthContext';
 import { calculateFee } from '../utils/fee';
-import { formatDateUTC, formatLiveDate, getInitials } from '../utils/formatDate';
+import { formatDateUTC, getInitials } from '../utils/formatDate';
 import './ProfilePage.css';
 
 export default function ProfilePage() {
@@ -92,7 +92,6 @@ export default function ProfilePage() {
     <main>
       <div className="page-header">
         <h1 className="page-greeting">Good morning, {displayName}</h1>
-        <p className="page-date">{formatLiveDate()}</p>
       </div>
 
       {loading ? (

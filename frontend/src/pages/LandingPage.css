@@ -1,0 +1,586 @@
+.landing-page {
+  display: flex;
+  flex-direction: column;
+}
+
+.landing-navbar {
+  margin-bottom: 24px;
+}
+
+.landing-nav-cta {
+  height: 38px;
+  padding: 0 18px;
+  font-size: 13px;
+}
+
+.landing-main {
+  display: flex;
+  flex-direction: column;
+  gap: 36px;
+}
+
+.landing-top-bar {
+  margin-bottom: -16px;
+  align-items: center;
+}
+
+.landing-welcome-note {
+  margin: 0;
+  font-size: 14px;
+  font-weight: 600;
+  color: var(--muted);
+}
+
+.landing-live-date {
+  font-size: 18px;
+}
+
+/* Hero Grid */
+.landing-hero-grid {
+  display: grid;
+  grid-template-columns: 1.35fr 1fr;
+  gap: 20px;
+  align-items: stretch;
+}
+
+.landing-hero-card {
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+  padding: 34px;
+}
+
+.landing-eyebrow {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  align-self: flex-start;
+  padding: 6px 14px;
+  border-radius: 999px;
+  background-color: var(--bg);
+  color: var(--navy);
+  font-size: 13px;
+  font-weight: 600;
+  margin-bottom: 18px;
+}
+
+.landing-eyebrow-dot {
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  background-color: var(--lime);
+  box-shadow: 0 0 0 2px rgba(45, 58, 0, 0.12);
+}
+
+.landing-hero-title {
+  margin: 0 0 14px;
+  font-size: clamp(30px, 3.8vw, 44px);
+  font-weight: 700;
+  letter-spacing: -0.025em;
+  line-height: 1.12;
+  color: var(--navy);
+}
+
+.landing-hero-lead {
+  margin: 0 0 24px;
+  font-size: 16px;
+  line-height: 1.6;
+  color: var(--muted);
+  max-width: 560px;
+}
+
+.landing-hero-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 12px;
+  margin-bottom: 28px;
+}
+
+.landing-highlights {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 12px;
+  padding-top: 20px;
+  border-top: 1px solid var(--border);
+}
+
+.landing-stat-chip {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+
+.landing-stat-value {
+  font-size: 14px;
+  font-weight: 700;
+  color: var(--navy);
+}
+
+.landing-stat-label {
+  font-size: 12px;
+  color: var(--muted);
+}
+
+/* Interactive Preview Card */
+.landing-preview-card {
+  background: linear-gradient(135deg, var(--sky-1), var(--sky-2));
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+  padding: 28px;
+}
+
+.landing-preview-head {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 12px;
+}
+
+.landing-preview-kicker {
+  display: block;
+  font-size: 12px;
+  font-weight: 600;
+  color: var(--navy);
+  opacity: 0.72;
+  margin-bottom: 4px;
+}
+
+.landing-preview-title {
+  margin: 0;
+  font-size: 20px;
+  font-weight: 700;
+  color: var(--navy);
+}
+
+.landing-preview-sub {
+  margin: 2px 0 0;
+  font-size: 13px;
+  color: var(--navy);
+  opacity: 0.8;
+}
+
+.landing-preview-badge {
+  background-color: var(--lime);
+  color: var(--lime-text);
+  border-radius: 999px;
+  padding: 4px 10px;
+  font-size: 11px;
+  font-weight: 700;
+  letter-spacing: 0.04em;
+  white-space: nowrap;
+}
+
+.landing-preview-fee-box {
+  background-color: var(--surface);
+  border-radius: 16px;
+  padding: 16px 18px;
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 12px;
+}
+
+.landing-preview-fee-label {
+  font-size: 13px;
+  font-weight: 500;
+  color: var(--muted);
+}
+
+.landing-preview-fee {
+  margin: 0;
+  font-size: 32px;
+  font-weight: 700;
+  letter-spacing: -0.02em;
+  color: var(--navy);
+}
+
+.landing-preview-controls {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.landing-preview-control-label {
+  font-size: 12px;
+  font-weight: 600;
+  color: var(--navy);
+  opacity: 0.8;
+}
+
+.landing-preview-toggle {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 4px;
+  padding: 4px;
+  border-radius: 999px;
+  background-color: rgba(255, 255, 255, 0.72);
+}
+
+.landing-preview-toggle-btn {
+  height: 36px;
+  border: none;
+  border-radius: 999px;
+  background: transparent;
+  color: var(--navy);
+  font-size: 13px;
+  font-weight: 600;
+  cursor: pointer;
+  transition: background-color 150ms ease, color 150ms ease;
+}
+
+.landing-preview-toggle-btn.active {
+  background-color: var(--navy);
+  color: var(--surface);
+}
+
+.landing-preview-slots {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 8px;
+}
+
+.landing-slot-chip {
+  height: 34px;
+  border-radius: 999px;
+  border: 1px solid rgba(27, 35, 64, 0.14);
+  background-color: rgba(255, 255, 255, 0.85);
+  color: var(--navy);
+  font-size: 12px;
+  font-weight: 600;
+  cursor: pointer;
+  transition: background-color 150ms ease, color 150ms ease, border-color 150ms ease;
+}
+
+.landing-slot-chip:hover {
+  border-color: var(--navy);
+}
+
+.landing-slot-chip.selected {
+  background-color: var(--navy);
+  color: var(--surface);
+  border-color: var(--navy);
+}
+
+.landing-preview-cta {
+  margin-top: auto;
+  width: 100%;
+}
+
+/* Section scaffolding */
+.landing-section {
+  display: flex;
+  flex-direction: column;
+  gap: 18px;
+}
+
+.landing-section-head {
+  display: flex;
+  align-items: flex-end;
+  justify-content: space-between;
+  gap: 16px;
+  flex-wrap: wrap;
+}
+
+.landing-section-title {
+  margin: 0;
+  font-size: 24px;
+  font-weight: 600;
+  letter-spacing: -0.02em;
+  color: var(--navy);
+}
+
+.landing-section-sub {
+  margin: 4px 0 0;
+  font-size: 14px;
+  color: var(--muted);
+}
+
+/* Visit Options */
+.landing-options-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 20px;
+}
+
+.landing-option-card {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
+.landing-option-top {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+}
+
+.landing-option-pill {
+  padding: 4px 12px;
+  border-radius: 999px;
+  background-color: var(--sky-1);
+  color: var(--navy);
+  font-size: 11px;
+  font-weight: 700;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+}
+
+.landing-option-rate {
+  font-size: 13px;
+  font-weight: 600;
+  color: var(--muted);
+}
+
+.landing-option-title {
+  margin: 2px 0 0;
+  font-size: 19px;
+  font-weight: 600;
+  color: var(--navy);
+}
+
+.landing-option-desc {
+  margin: 0;
+  font-size: 14px;
+  color: var(--muted);
+}
+
+/* Specialists Roster */
+.landing-status-card {
+  text-align: center;
+  padding: 28px;
+}
+
+.landing-status-text {
+  margin: 0;
+  color: var(--muted);
+  font-size: 14px;
+}
+
+.landing-doctors-grid {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 20px;
+}
+
+.landing-doctor-card {
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+}
+
+.landing-doctor-top {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 12px;
+}
+
+.landing-doctor-identity {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  min-width: 0;
+}
+
+.landing-doctor-name {
+  margin: 0;
+  font-size: 16px;
+  font-weight: 600;
+  color: var(--navy);
+}
+
+.landing-doctor-spec {
+  margin: 2px 0 0;
+  font-size: 13px;
+  color: var(--muted);
+}
+
+.landing-divider {
+  border: none;
+  border-top: 1px solid var(--border);
+  margin: 0;
+}
+
+.landing-doctor-fees {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 12px;
+}
+
+.landing-fee-col {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+
+.landing-fee-caption {
+  font-size: 12px;
+  color: var(--muted);
+}
+
+.landing-fee-val {
+  font-size: 16px;
+  font-weight: 700;
+  color: var(--navy);
+}
+
+.landing-doctor-footer {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  margin-top: auto;
+}
+
+.landing-preview-select-btn {
+  height: 36px;
+  padding: 0 14px;
+  font-size: 13px;
+}
+
+.landing-book-btn {
+  height: 36px;
+  padding: 0 16px;
+  font-size: 13px;
+}
+
+.landing-unavailable-note {
+  font-size: 12px;
+  font-weight: 600;
+  color: var(--muted);
+}
+
+/* How It Works */
+.landing-steps-grid {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 20px;
+}
+
+.landing-step-card {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
+.landing-step-num {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 36px;
+  height: 36px;
+  border-radius: 50%;
+  background-color: var(--navy);
+  color: var(--lime);
+  font-size: 13px;
+  font-weight: 700;
+}
+
+.landing-step-title {
+  margin: 2px 0 0;
+  font-size: 17px;
+  font-weight: 600;
+  color: var(--navy);
+}
+
+.landing-step-desc {
+  margin: 0;
+  font-size: 14px;
+  color: var(--muted);
+}
+
+/* Portal Cards */
+.landing-portals-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 20px;
+}
+
+.landing-portal-card {
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+}
+
+.landing-portal-doctor {
+  background: linear-gradient(135deg, var(--sky-1), var(--sky-2));
+}
+
+.landing-portal-desc {
+  margin: 0;
+  font-size: 14px;
+  color: var(--text);
+}
+
+.landing-portal-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 10px;
+  margin-top: auto;
+}
+
+/* Footer */
+.landing-footer {
+  margin-top: 40px;
+  padding: 20px 24px;
+  background-color: var(--surface);
+  border-radius: 20px;
+  box-shadow: var(--shadow-card);
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 16px;
+  flex-wrap: wrap;
+}
+
+.landing-footer-brand {
+  display: inline-flex;
+  align-items: center;
+  gap: 10px;
+}
+
+.landing-footer-copy {
+  font-size: 13px;
+  font-weight: 600;
+  color: var(--navy);
+}
+
+.landing-footer-links {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 18px;
+  font-size: 13px;
+  font-weight: 500;
+  color: var(--muted);
+}
+
+.landing-footer-links a:hover {
+  color: var(--navy);
+}
+
+@media (max-width: 960px) {
+  .landing-hero-grid,
+  .landing-doctors-grid,
+  .landing-steps-grid,
+  .landing-options-grid,
+  .landing-portals-grid {
+    grid-template-columns: 1fr;
+  }
+
+  .landing-highlights {
+    grid-template-columns: 1fr;
+  }
+}
+
+@media (max-width: 760px) {
+  .landing-hero-card {
+    padding: 24px;
+  }
+
+  .landing-nav-links {
+    display: none;
+  }
+}

@@ -1,4 +1,4 @@
-import { NavLink, useNavigate } from 'react-router-dom';
+import { Link, NavLink, useNavigate } from 'react-router-dom';
 import { useAuth } from '../context/AuthContext';
 import { getInitials } from '../utils/formatDate';
 import './NavBar.css';
@@ -14,12 +14,12 @@ export default function NavBar() {
 
   return (
     <header className="navbar">
-      <div className="navbar-brand">
+      <Link to="/" className="navbar-brand" aria-label="MediSlot home">
         <span className="brand-mark" aria-hidden="true">
           <span className="brand-dot" />
         </span>
         <span className="brand-name">MediSlot</span>
-      </div>
+      </Link>
 
       {/* Strict portal separation: doctors only see Doctor Portal links; patients only see Patient Portal links */}
       <nav className="navbar-links" aria-label="Main navigation">

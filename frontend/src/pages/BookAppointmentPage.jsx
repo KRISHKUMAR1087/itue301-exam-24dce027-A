@@ -4,7 +4,7 @@ import { api } from '../api/client';
 import { useAuth } from '../context/AuthContext';
 import { SLOTS, VISIT_TYPES } from '../utils/constants';
 import { calculateFee } from '../utils/fee';
-import { formatLiveDate, getTodayUTCInput } from '../utils/formatDate';
+import { getTodayUTCInput } from '../utils/formatDate';
 import './BookAppointmentPage.css';
 
 export default function BookAppointmentPage() {
@@ -20,6 +20,9 @@ export default function BookAppointmentPage() {
   const [date, setDate] = useState(getTodayUTCInput);
   const [timeSlot, setTimeSlot] = useState(SLOTS[0]);
   const [visitType, setVisitType] = useState('in-person');
+
+  const [bookedSlots, setBookedSlots] = useState([]);
+  const [slotsLoading, setSlotsLoading] = useState(false);
 
   const [submitting, setSubmitting] = useState(false);
   const [bookingResult, setBookingResult] = useState(null);
@@ -52,11 +55,60 @@ export default function BookAppointmentPage() {
     };
   }, []);
 
+  // Load already-booked slots specifically for the selected doctor + date
+  useEffect(() => {
+    if (!doctorId || !date) {
+      setBookedSlots([]);
+      return;
+    }
+
+    let active = true;
+    setSlotsLoading(true);
+
+    async function loadBookedSlots() {
+      try {
+        const res = await api(
+          `/appointments/booked-slots?doctorId=${encodeURIComponent(doctorId)}&date=${encodeURIComponent(date)}`,
+          { token }
+        );
+        if (res.status === 401) {
+          logout();
+          navigate('/');
+          return;
+        }
+        if (!res.ok) return;
+        const body = await res.json();
+        if (!active) return;
+
+        const taken = body.data || [];
+        setBookedSlots(taken);
+        // Move selection off an already-booked slot onto the first available one
+        setTimeSlot((prev) => {
+          if (prev && !taken.includes(prev)) return prev;
+          return SLOTS.find((slot) => !taken.includes(slot)) || '';
+        });
+      } catch {
+        // Keep booking usable; server clash check still protects against double-booking
+      } finally {
+        if (active) {
+          setSlotsLoading(false);
+        }
+      }
+    }
+
+    loadBookedSlots();
+    return () => {
+      active = false;
+    };
+  }, [doctorId, date, token, logout, navigate]);
+
   // CRITICAL: Derived during render from doctor + visitType — NEVER stored in useState/useEffect
   const selectedDoctor = doctors.find((d) => d._id === doctorId);
   const payable = selectedDoctor
     ? calculateFee(selectedDoctor.consultationFee, visitType)
     : 0;
+
+  const allSlotsBooked = Boolean(doctorId) && bookedSlots.length >= SLOTS.length;
 
   const handleSubmit = async (e) => {
     e.preventDefault();
@@ -66,6 +118,14 @@ export default function BookAppointmentPage() {
       setBookingResult({
         type: 'error',
         text: 'Please select an available doctor first.',
+      });
+      return;
+    }
+
+    if (!timeSlot || bookedSlots.includes(timeSlot)) {
+      setBookingResult({
+        type: 'error',
+        text: 'Please select an available time slot.',
       });
       return;
     }
@@ -91,8 +151,21 @@ export default function BookAppointmentPage() {
           type: 'error',
           text: body.message || 'Could not complete booking.',
         });
+        if (res.status === 409) {
+          setBookedSlots((prev) => (prev.includes(timeSlot) ? prev : [...prev, timeSlot]));
+          setTimeSlot((prev) => {
+            const nextTaken = bookedSlots.includes(prev) ? bookedSlots : [...bookedSlots, prev];
+            return SLOTS.find((slot) => !nextTaken.includes(slot)) || '';
+          });
+        }
         return;
       }
+
+      const nextTaken = bookedSlots.includes(timeSlot)
+        ? bookedSlots
+        : [...bookedSlots, timeSlot];
+      setBookedSlots(nextTaken);
+      setTimeSlot(SLOTS.find((slot) => !nextTaken.includes(slot)) || '');
 
       setBookingResult({
         type: 'success',
@@ -112,7 +185,6 @@ export default function BookAppointmentPage() {
     <main>
       <div className="page-header">
         <h1 className="page-greeting">Good morning, {user?.name || 'Patient'}</h1>
-        <p className="page-date">{formatLiveDate()}</p>
       </div>
 
       <div className="book-grid">
@@ -137,7 +209,10 @@ export default function BookAppointmentPage() {
                 id="doctor-select"
                 className="select-control"
                 value={doctorId}
-                onChange={(e) => setDoctorId(e.target.value)}
+                onChange={(e) => {
+                  setDoctorId(e.target.value);
+                  setBookingResult(null);
+                }}
                 disabled={doctorsLoading}
                 required
               >
@@ -165,7 +240,10 @@ export default function BookAppointmentPage() {
                 className="input-control"
                 min={getTodayUTCInput()}
                 value={date}
-                onChange={(e) => setDate(e.target.value)}
+                onChange={(e) => {
+                  setDate(e.target.value);
+                  setBookingResult(null);
+                }}
                 required
               />
             </div>
@@ -173,17 +251,32 @@ export default function BookAppointmentPage() {
             <div className="field-group">
               <span className="field-label">Time slot</span>
               <div className="slot-grid" role="group" aria-label="Time slots">
-                {SLOTS.map((slot) => (
-                  <button
-                    key={slot}
-                    type="button"
-                    className={`slot-pill ${timeSlot === slot ? 'selected' : ''}`}
-                    onClick={() => setTimeSlot(slot)}
-                  >
-                    {slot}
-                  </button>
-                ))}
+                {SLOTS.map((slot) => {
+                  const isBooked = Boolean(doctorId) && bookedSlots.includes(slot);
+                  return (
+                    <button
+                      key={slot}
+                      type="button"
+                      disabled={isBooked || slotsLoading}
+                      className={`slot-pill ${
+                        isBooked ? 'booked' : timeSlot === slot ? 'selected' : ''
+                      }`}
+                      onClick={() => {
+                        setTimeSlot(slot);
+                        setBookingResult(null);
+                      }}
+                    >
+                      <span>{slot}</span>
+                      {isBooked && <span className="slot-booked-tag">Booked</span>}
+                    </button>
+                  );
+                })}
               </div>
+              {allSlotsBooked && (
+                <p className="slot-helper-note">
+                  All slots are booked for this doctor on {date}. Choose another date or doctor.
+                </p>
+              )}
             </div>
 
             <div className="field-group">
@@ -194,7 +287,10 @@ export default function BookAppointmentPage() {
                     key={type}
                     type="button"
                     className={`visit-segment-btn ${visitType === type ? 'active' : ''}`}
-                    onClick={() => setVisitType(type)}
+                    onClick={() => {
+                      setVisitType(type);
+                      setBookingResult(null);
+                    }}
                   >
                     {type === 'in-person' ? 'In-person' : 'Video'}
                   </button>
@@ -205,7 +301,12 @@ export default function BookAppointmentPage() {
             <button
               type="submit"
               className="btn-primary book-submit-btn"
-              disabled={submitting || doctorsLoading}
+              disabled={
+                submitting ||
+                doctorsLoading ||
+                !timeSlot ||
+                (Boolean(doctorId) && bookedSlots.includes(timeSlot))
+              }
             >
               {submitting ? 'Booking…' : 'Confirm appointment'}
             </button>
@@ -220,7 +321,7 @@ export default function BookAppointmentPage() {
           {selectedDoctor && (
             <p className="fee-summary-line">
               <strong>{selectedDoctor.name}</strong> · {selectedDoctor.specialization} ·{' '}
-              {visitType} at {timeSlot}
+              {visitType} {timeSlot ? `at ${timeSlot}` : '(no free slot selected)'}
             </p>
           )}
 

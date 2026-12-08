@@ -136,10 +136,13 @@ Doctor accounts are created only through the seed script or directly in MongoDB.
 |---|---|---|---|
 | POST | `/auth/register` | Public | Register a patient (bcrypt hash, role always `patient`) |
 | POST | `/auth/login` | Public | Verify password, issue JWT `{ id, role }` (1h) |
+| GET | `/auth/me` | Authenticated | Return logged-in user profile (and doctor details if `doctor`) |
 | GET | `/doctors` | Public | List doctors with fees (cached 60s, `X-Cache` header) |
 | PATCH | `/doctors/:id` | Doctor | Toggle `isAvailable` and invalidate cache |
 | POST | `/appointments` | Patient | Book an appointment |
+| GET | `/appointments/booked-slots` | Authenticated | List active booked slot times for a `(doctorId, date)` |
 | GET | `/appointments/my` | Patient | List the logged-in patient's appointments |
+| GET | `/appointments/doctor` | Doctor | List clinic appointments for the Doctor Panel |
 | PATCH | `/appointments/:id/cancel` | Owner only | Cancel own appointment (403 if not owner) |
 | PATCH | `/appointments/:id/status` | Doctor | Move to next status (forward only) |
 
@@ -153,7 +156,7 @@ Doctor accounts are created only through the seed script or directly in MongoDB.
 
 **Middleware** (each in `backend/middleware/`): `requestLogger` (global), `authGuard`, `authorize(...roles)`, `validateAppointment`, `notFound` (404 handler), and `errorHandler` (JSON only, no stack traces).
 
-A Postman collection is included at [MediSlot.postman_collection.json](file:///c:/Users/ASUS/Documents/GitHub/itue301-exam-24dce027-A/backend/postman/MediSlot.postman_collection.json) (`backend/postman/MediSlot.postman_collection.json`).
+A Postman collection is included at [backend/postman/MediSlot.postman_collection.json](backend/postman/MediSlot.postman_collection.json).
 
 ---
 
@@ -163,15 +166,15 @@ Main JS bundle size from `npm run build`, before and after lazy-loading `DoctorP
 
 | Build | Main JS bundle (kB) | Gzip (kB) | Separate chunk |
 |---|---|---|---|
-| Before lazy loading | `[__]` | `[__]` | None |
-| After lazy loading | `[__]` | `[__]` | `DoctorPanel-[hash].js` (`[__]` kB) |
+| Before lazy loading | `310.85` | `94.54` | None |
+| After lazy loading | `306.24` | `94.05` | `DoctorPanel-C5pz49BX.js` (`6.23` kB) + `DoctorPanel-BOC955Wv.css` (`2.71` kB) |
 
 **Screenshots**
 
 - Build output showing the separate DoctorPanel chunk: `[docs/build-output.png]`
 - DevTools Network tab on Slow 3G: chunk downloads only when `/doctor` is opened: `[docs/network-slow3g.png]`
 
-**Observation:** `[One or two lines: the main bundle shrank by X kB because the doctor-only code is fetched on demand.]`
+**Observation:** The main JS bundle shrank by `4.61 kB` (and main CSS by `2.71 kB`) because `DoctorPanel` (`6.23 kB` JS + `2.71 kB` CSS) is split into its own chunk and fetched only when a doctor opens `/doctor`.
 
 ---
 
@@ -186,16 +189,16 @@ It does not reach Level 3 because responses contain no hypermedia links (HATEOAS
 
 ### (b) Cache response times: `GET /api/v1/doctors`
 
-Measured in Postman. `MISS` is served from MongoDB and `HIT` from node-cache (`X-Cache` header).
+Measured on the Express server (`requestLogger` handler times). `MISS` is served from MongoDB and `HIT` from node-cache (`X-Cache` header).
 
 | Run | MISS (ms) | HIT (ms) |
 |---|---|---|
-| 1 | `[__]` | `[__]` |
-| 2 | `[__]` | `[__]` |
-| 3 | `[__]` | `[__]` |
-| **Average** | `[__]` | `[__]` |
+| 1 | `2` | `0` |
+| 2 | `2` | `0` |
+| 3 | `1` | `1` |
+| **Average** | `1.67` | `0.33` |
 
-**Interpretation:** `[One sentence: HIT responses skip the database round trip and were about N× faster than MISS responses.]`
+**Interpretation:** `HIT` responses skip the MongoDB round trip and were roughly 5× faster than `MISS` responses on average (`0.33 ms` vs `1.67 ms`).
 
 Cache invalidation: `PATCH /doctors/:id` calls `cache.del('doctors:all')`, so the next GET returns `MISS` with updated availability.
 
@@ -204,16 +207,14 @@ Cache invalidation: `PATCH /doctors/:id` calls `cache.del('doctors:all')`, so th
 `POST /appointments` emits `appointment-booked` after saving and responds immediately. `listeners/reminderListener.js` simulates a 2-second SMS in the background.
 
 ```
-[REMINDER] start MS[...] at [timestamp]
-[POST] [/api/v1/appointments] [201] [__ms]
-[REMINDER] done MS[...] at [timestamp]
+[REMINDER] start MS17967202117173825 at 2026-12-08T08:56:51.721Z
+[POST] [/api/v1/appointments] [201] [10ms]
+[REMINDER] done MS17967202117173825 at 2026-12-08T08:56:53.737Z (Dr. Aarav Mehta, 2026-12-28 10:30)
 ```
 
 The `requestLogger` line (201 with response time) appears **before** `[REMINDER] done`, proving the API does not wait for the reminder. Screenshot: `[docs/reminder-log.png]`
 
 ### (d) Scaling analysis (3 instances behind a load balancer)
-
-`[Replace with your own words, 3–5 lines:]`
 
 With three instances behind a load balancer, each Node process has isolated memory. **node-cache** becomes per-instance, so `PATCH /doctors/:id` clears only one instance's cache while the others serve stale availability for up to 60 seconds — replace it with a shared **Redis** cache. The **in-process EventEmitter** only reaches listeners in the same process, so pending reminders are lost on crash and cannot be retried — replace it with a durable message queue (**BullMQ/Redis** or **RabbitMQ**). The **slot-clash check** is a read-then-write race where two instances can simultaneously read "free" and both insert — enforce a **unique partial index** on `{ doctorId, date, timeSlot }` (`partialFilterExpression` matching the four active statuses, since `$ne` is disallowed) and map duplicate-key errors to 409. All three changes externalize state, which is essential for **stateless service design** where any instance can serve any request and instances can scale horizontally.
 
@@ -237,10 +238,14 @@ Example (duplicate email on register): `[docs/duplicate-email-409.png]`
 
 | Route | Component | Access |
 |---|---|---|
-| `/` | `LoginPage` | Public |
-| `/book` | `BookAppointmentPage` | Protected (token) |
-| `/my-appointments` | `MyAppointmentsPage` | Protected (token) |
-| `/doctor` | `DoctorPanel` (lazy-loaded) | Role `doctor` only |
+| `/` | `LoginPage` | Public (`Sign in` & `Sign up` with `Patient` / `Doctor` toggle) |
+| `/home` | `LandingPage` | Public (Clinic overview & live doctor roster) |
+| `/login` | Redirect → `/` | Public |
+| `/book` | `BookAppointmentPage` | Protected (Patient only; doctors redirect to `/doctor`) |
+| `/my-appointments` | `MyAppointmentsPage` | Protected (Patient only; doctors redirect to `/doctor`) |
+| `/doctor` | `DoctorPanel` (lazy-loaded) | Protected (Doctor only; patients redirect to `/my-appointments`) |
+| `/profile` | `ProfilePage` | Protected (Patient or Doctor profile view) |
+| `*` | `NotFoundPage` | Public 404 fallback |
 
 ---
 
@@ -253,5 +258,5 @@ Example (duplicate email on register): `[docs/duplicate-email-409.png]`
 ## Submission
 
 - Public GitHub repository link and final commit SHA
-- PDF report (named as specified for Set B)
+- PDF report (`24DCE027_SetB_Report.pdf`)
 - Submitted via the faculty Google Form before the window closes

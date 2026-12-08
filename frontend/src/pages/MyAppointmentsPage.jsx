@@ -4,7 +4,6 @@ import { api } from '../api/client';
 import { useAuth } from '../context/AuthContext';
 import AppointmentCard from '../components/AppointmentCard';
 import { ALL_STATUSES, VISIT_TYPES } from '../utils/constants';
-import { formatLiveDate } from '../utils/formatDate';
 import './MyAppointmentsPage.css';
 
 export default function MyAppointmentsPage() {
@@ -98,7 +97,6 @@ export default function MyAppointmentsPage() {
     <main>
       <div className="page-header">
         <h1 className="page-greeting">Good morning, {user?.name || 'Patient'}</h1>
-        <p className="page-date">{formatLiveDate()}</p>
       </div>
 
       <section className="filter-bar" aria-label="Filter appointments">

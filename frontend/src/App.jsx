@@ -3,10 +3,12 @@ import { BrowserRouter, Navigate, Route, Routes } from 'react-router-dom';
 import { AuthProvider, useAuth } from './context/AuthContext';
 import NavBar from './components/NavBar';
 import ProtectedRoute from './components/ProtectedRoute';
+import LandingPage from './pages/LandingPage';
 import LoginPage from './pages/LoginPage';
 import BookAppointmentPage from './pages/BookAppointmentPage';
 import MyAppointmentsPage from './pages/MyAppointmentsPage';
 import ProfilePage from './pages/ProfilePage';
+import NotFoundPage from './pages/NotFoundPage';
 
 // DoctorPanel is imported ONLY via React.lazy so Vite splits it into a separate on-demand chunk
 const DoctorPanel = lazy(() => import('./pages/DoctorPanel'));
@@ -42,13 +44,15 @@ function DoctorRouteGuard() {
 }
 
 function AppRoutes() {
-  const { token, role } = useAuth();
+  const { token } = useAuth();
 
   return (
     <div className="app-shell">
       {token && <NavBar />}
       <Routes>
         <Route path="/" element={<LoginPage />} />
+        <Route path="/home" element={<LandingPage />} />
+        <Route path="/login" element={<Navigate to="/" replace />} />
         <Route
           path="/book"
           element={
@@ -85,15 +89,7 @@ function AppRoutes() {
             </ProtectedRoute>
           }
         />
-        <Route
-          path="*"
-          element={
-            <Navigate
-              to={token ? (role === 'doctor' ? '/doctor' : '/book') : '/'}
-              replace
-            />
-          }
-        />
+        <Route path="*" element={<NotFoundPage />} />
       </Routes>
     </div>
   );

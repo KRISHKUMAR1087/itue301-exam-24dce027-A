@@ -1,9 +1,52 @@
+const mongoose = require('mongoose');
 const Appointment = require('../models/Appointment');
 const Doctor = require('../models/Doctor');
 const appointmentEvents = require('../events/appointmentEvents');
 const calculateFee = require('../utils/fee');
 const generateAppointmentNo = require('../utils/generateAppointmentNo');
 const { STATUS_FLOW } = require('../utils/constants');
+const { parseUtcMidnightDate } = require('../middleware/validateAppointment');
+
+/**
+ * GET /api/v1/appointments/booked-slots?doctorId=...&date=YYYY-MM-DD
+ * Returns active (non-cancelled) booked slot strings for a given doctor and date
+ * so the booking form marks occupied slots as booked per doctor.
+ */
+exports.getBookedSlots = async (req, res, next) => {
+  try {
+    const { doctorId, date } = req.query;
+
+    if (!doctorId || !mongoose.isValidObjectId(doctorId)) {
+      return res.status(400).json({
+        success: false,
+        message: 'Invalid or missing doctorId',
+      });
+    }
+
+    const normalizedDate = parseUtcMidnightDate(date);
+    if (!normalizedDate) {
+      return res.status(400).json({
+        success: false,
+        message: 'Invalid appointment date. Expected format YYYY-MM-DD',
+      });
+    }
+
+    const activeBookings = await Appointment.find({
+      doctorId,
+      date: normalizedDate,
+      status: { $ne: 'cancelled' },
+    })
+      .select('timeSlot -_id')
+      .lean();
+
+    return res.status(200).json({
+      success: true,
+      data: activeBookings.map((item) => item.timeSlot),
+    });
+  } catch (err) {
+    return next(err);
+  }
+};
 
 /**
  * POST /api/v1/appointments
@@ -154,6 +197,27 @@ exports.cancelAppointment = async (req, res, next) => {
 };
 
 /**
+ * GET /api/v1/appointments/doctor
+ * Doctor-only endpoint returning clinic appointments sorted by date (newest first)
+ * and time slot, with patient and doctor details populated for the Doctor Panel.
+ */
+exports.getDoctorAppointments = async (req, res, next) => {
+  try {
+    const appointments = await Appointment.find()
+      .sort({ date: -1, timeSlot: 1, createdAt: -1 })
+      .populate('patientId', 'name email phone')
+      .populate('doctorId', 'name specialization');
+
+    return res.status(200).json({
+      success: true,
+      data: appointments,
+    });
+  } catch (err) {
+    return next(err);
+  }
+};
+
+/**
  * PATCH /api/v1/appointments/:id/status
  * Doctor-only endpoint that advances status forward by exactly one step along STATUS_FLOW:
  * booked -> checked-in -> in-consultation -> completed.
@@ -189,7 +253,10 @@ exports.updateAppointmentStatus = async (req, res, next) => {
 
     appointment.status = nextStatus;
     await appointment.save();
-    await appointment.populate('doctorId', 'name specialization');
+    await appointment.populate([
+      { path: 'doctorId', select: 'name specialization' },
+      { path: 'patientId', select: 'name email phone' },
+    ]);
 
     return res.status(200).json({
       success: true,

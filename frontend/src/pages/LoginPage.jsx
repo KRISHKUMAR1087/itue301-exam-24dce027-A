@@ -1,13 +1,19 @@
-import { useState } from 'react';
-import { useNavigate } from 'react-router-dom';
+import { useEffect, useState } from 'react';
+import { Link, useNavigate, useSearchParams } from 'react-router-dom';
 import { api } from '../api/client';
 import { useAuth } from '../context/AuthContext';
-import { formatLiveDate } from '../utils/formatDate';
 import './LoginPage.css';
 
 export default function LoginPage() {
-  const [mode, setMode] = useState('signin'); // 'signin' | 'signup'
-  const [portalRole, setPortalRole] = useState('patient'); // 'patient' | 'doctor'
+  const [searchParams] = useSearchParams();
+  const initialRole = searchParams.get('role') === 'doctor' ? 'doctor' : 'patient';
+  const initialMode =
+    searchParams.get('mode') === 'signup' && initialRole !== 'doctor'
+      ? 'signup'
+      : 'signin';
+
+  const [mode, setMode] = useState(initialMode); // 'signin' | 'signup'
+  const [portalRole, setPortalRole] = useState(initialRole); // 'patient' | 'doctor'
 
   const [name, setName] = useState('');
   const [email, setEmail] = useState('');
@@ -18,8 +24,20 @@ export default function LoginPage() {
   const [successMsg, setSuccessMsg] = useState('');
   const [submitting, setSubmitting] = useState(false);
 
-  const { login } = useAuth();
+  const { token, role, user, login } = useAuth();
   const navigate = useNavigate();
+
+  useEffect(() => {
+    const paramRole = searchParams.get('role');
+    const paramMode = searchParams.get('mode');
+    if (paramRole === 'doctor') {
+      setPortalRole('doctor');
+      setMode('signin');
+    } else if (paramMode === 'signup') {
+      setPortalRole('patient');
+      setMode('signup');
+    }
+  }, [searchParams]);
 
   const switchMode = (nextMode) => {
     setMode(nextMode);
@@ -104,11 +122,28 @@ export default function LoginPage() {
     <main className="login-page-wrap">
       <div className="page-header">
         <h1 className="page-greeting">Good morning, Guest</h1>
-        <p className="page-date">{formatLiveDate()}</p>
       </div>
 
       <div className="login-center">
         <section className="card login-card" aria-label="MediSlot authentication">
+          <div className="login-top-link-row">
+            <Link to="/home" className="login-back-link">
+              View clinic overview →
+            </Link>
+          </div>
+
+          {token && (
+            <div className="login-active-session">
+              <span>Signed in as {user?.name || role}</span>
+              <Link
+                to={role === 'doctor' ? '/doctor' : '/book'}
+                className="login-active-link"
+              >
+                Open {role === 'doctor' ? 'Doctor panel' : 'Booking'} →
+              </Link>
+            </div>
+          )}
+
           <div className="login-brand">
             <span className="login-logo-circle" aria-hidden="true">
               <span className="login-logo-dot" />

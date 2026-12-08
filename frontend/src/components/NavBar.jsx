@@ -14,7 +14,11 @@ export default function NavBar() {
 
   return (
     <header className="navbar">
-      <Link to="/" className="navbar-brand" aria-label="MediSlot home">
+      <Link
+        to={role === 'doctor' ? '/doctor' : '/book'}
+        className="navbar-brand"
+        aria-label="MediSlot dashboard"
+      >
         <span className="brand-mark" aria-hidden="true">
           <span className="brand-dot" />
         </span>

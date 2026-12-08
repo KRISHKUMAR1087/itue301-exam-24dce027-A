@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react';
+import { useCallback, useEffect, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { api } from '../api/client';
 import { useAuth } from '../context/AuthContext';
@@ -18,40 +18,43 @@ export default function MyAppointmentsPage() {
   const [statusFilter, setStatusFilter] = useState('All');
   const [typeFilter, setTypeFilter] = useState('All');
 
-  useEffect(() => {
-    let active = true;
-
-    async function fetchMyAppointments() {
-      try {
-        const res = await api('/appointments/my', { token });
-        if (res.status === 401) {
-          logout();
-          navigate('/');
-          return;
-        }
-        if (!res.ok) {
-          throw new Error('Request failed');
-        }
-        const body = await res.json();
-        if (active) {
-          setAppointments(body.data || []);
-        }
-      } catch {
-        if (active) {
-          setError('Unable to load your appointments. Please try again.');
-        }
-      } finally {
-        if (active) {
-          setLoading(false);
-        }
+  const fetchMyAppointments = useCallback(async () => {
+    try {
+      const res = await api('/appointments/my', { token });
+      if (res.status === 401) {
+        logout();
+        navigate('/');
+        return;
       }
+      if (!res.ok) {
+        throw new Error('Request failed');
+      }
+      const body = await res.json();
+      setAppointments(body.data || []);
+      setError(null);
+    } catch {
+      setError('Unable to load your appointments. Please try again.');
+    } finally {
+      setLoading(false);
     }
-
-    fetchMyAppointments();
-    return () => {
-      active = false;
-    };
   }, [token, logout, navigate]);
+
+  useEffect(() => {
+    fetchMyAppointments();
+  }, [fetchMyAppointments]);
+
+  useEffect(() => {
+    const handleFocus = () => {
+      if (document.visibilityState && document.visibilityState !== 'visible') return;
+      fetchMyAppointments();
+    };
+    window.addEventListener('focus', handleFocus);
+    document.addEventListener('visibilitychange', handleFocus);
+    return () => {
+      window.removeEventListener('focus', handleFocus);
+      document.removeEventListener('visibilitychange', handleFocus);
+    };
+  }, [fetchMyAppointments]);
 
   // Client-side filter — combines status and visit type without any extra API request
   const visible = appointments.filter(
@@ -81,6 +84,9 @@ export default function MyAppointmentsPage() {
       const body = await res.json().catch(() => ({}));
       if (!res.ok) {
         setActionError(body.message || 'Unable to cancel appointment.');
+        if (res.status === 400 || res.status === 404) {
+          fetchMyAppointments();
+        }
         return;
       }
 

@@ -1,7 +1,15 @@
 const Doctor = require('../models/Doctor');
 const cache = require('../utils/cache');
+const { SLOTS } = require('../utils/constants');
 
 const DOCTORS_CACHE_KEY = 'doctors:all';
+
+function normalizeDoctorSlots(doc) {
+  return {
+    ...doc,
+    availableSlots: Array.isArray(doc.availableSlots) ? doc.availableSlots : [...SLOTS],
+  };
+}
 
 /**
  * GET /api/v1/doctors
@@ -20,7 +28,8 @@ exports.getDoctors = async (req, res, next) => {
     }
 
     // Use .lean() for plain JS objects that are lighter and safe to store in node-cache
-    const doctors = await Doctor.find().lean();
+    const rawDoctors = await Doctor.find().lean();
+    const doctors = rawDoctors.map(normalizeDoctorSlots);
     cache.set(DOCTORS_CACHE_KEY, doctors);
 
     res.set('X-Cache', 'MISS');
@@ -35,7 +44,7 @@ exports.getDoctors = async (req, res, next) => {
 
 /**
  * PATCH /api/v1/doctors/:id
- * Doctor-only endpoint to toggle a doctor's availability and invalidate the cache.
+ * Doctor-only endpoint to update availability or configured slot timings and invalidate cache.
  */
 exports.toggleAvailability = async (req, res, next) => {
   try {
@@ -47,12 +56,31 @@ exports.toggleAvailability = async (req, res, next) => {
       });
     }
 
-    doctor.isAvailable =
-      typeof req.body?.isAvailable === 'boolean' ? req.body.isAvailable : !doctor.isAvailable;
+    const { isAvailable, availableSlots } = req.body || {};
+
+    if (availableSlots !== undefined) {
+      if (
+        !Array.isArray(availableSlots) ||
+        availableSlots.some((slot) => typeof slot !== 'string' || !SLOTS.includes(slot))
+      ) {
+        return res.status(400).json({
+          success: false,
+          message: `Invalid availableSlots. Allowed slots: ${SLOTS.join(', ')}`,
+        });
+      }
+      // Deduplicate and preserve canonical morning slot order
+      doctor.availableSlots = SLOTS.filter((slot) => availableSlots.includes(slot));
+    }
+
+    if (typeof isAvailable === 'boolean') {
+      doctor.isAvailable = isAvailable;
+    } else if (availableSlots === undefined) {
+      doctor.isAvailable = !doctor.isAvailable;
+    }
 
     await doctor.save();
 
-    // Invalidate cached doctor list so the next GET /doctors fetches fresh availability
+    // Invalidate cached doctor list so the next GET /doctors fetches fresh availability & slots
     // (Single-process only; see utils/cache.js for 3-instance Redis scaling note)
     cache.del(DOCTORS_CACHE_KEY);
 

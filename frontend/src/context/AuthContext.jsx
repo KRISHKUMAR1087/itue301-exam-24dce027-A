@@ -4,14 +4,32 @@ const STORAGE_KEY = 'medislot_auth';
 
 const AuthContext = createContext(null);
 
+function isJwtExpired(token) {
+  if (typeof token !== 'string') return false;
+  const parts = token.split('.');
+  if (parts.length !== 3) return false;
+  try {
+    const base64 = parts[1].replace(/-/g, '+').replace(/_/g, '/');
+    const payload = JSON.parse(atob(base64));
+    return typeof payload?.exp === 'number' && payload.exp * 1000 <= Date.now();
+  } catch {
+    return false;
+  }
+}
+
 function readStoredAuth() {
   try {
     const raw = localStorage.getItem(STORAGE_KEY);
     if (!raw) return { user: null, token: null };
     const parsed = JSON.parse(raw);
+    const token = parsed?.token || null;
+    if (token && isJwtExpired(token)) {
+      localStorage.removeItem(STORAGE_KEY);
+      return { user: null, token: null };
+    }
     return {
       user: parsed?.user || null,
-      token: parsed?.token || null,
+      token,
     };
   } catch {
     return { user: null, token: null };

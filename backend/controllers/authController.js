@@ -2,6 +2,7 @@ const bcrypt = require('bcrypt');
 const jwt = require('jsonwebtoken');
 const User = require('../models/User');
 const Doctor = require('../models/Doctor');
+const { SLOTS } = require('../utils/constants');
 
 /**
  * POST /api/v1/auth/register
@@ -17,6 +18,18 @@ exports.register = async (req, res, next) => {
         success: false,
         message: 'Validation failed',
         errors: ['Password is required'],
+      });
+    }
+
+    if (
+      (name !== undefined && typeof name !== 'string') ||
+      (email !== undefined && typeof email !== 'string') ||
+      (phone !== undefined && typeof phone !== 'string')
+    ) {
+      return res.status(400).json({
+        success: false,
+        message: 'Validation failed',
+        errors: ['Invalid field types in request body'],
       });
     }
 
@@ -56,7 +69,13 @@ exports.login = async (req, res, next) => {
   try {
     const { email, password } = req.body || {};
 
-    if (!email || !password || typeof email !== 'string' || typeof password !== 'string') {
+    if (
+      !email ||
+      !password ||
+      typeof email !== 'string' ||
+      typeof password !== 'string' ||
+      !email.trim()
+    ) {
       return res.status(400).json({
         success: false,
         message: 'Email and password are required',
@@ -121,7 +140,15 @@ exports.getMe = async (req, res, next) => {
 
     let doctorProfile = null;
     if (user.role === 'doctor') {
-      doctorProfile = await Doctor.findOne({ name: user.name }).lean();
+      const matchedDoctor = await Doctor.findOne({ name: user.name }).lean();
+      if (matchedDoctor) {
+        doctorProfile = {
+          ...matchedDoctor,
+          availableSlots: Array.isArray(matchedDoctor.availableSlots)
+            ? matchedDoctor.availableSlots
+            : [...SLOTS],
+        };
+      }
     }
 
     return res.status(200).json({

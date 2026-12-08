@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react';
+import { useCallback, useEffect, useMemo, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { api } from '../api/client';
 import { useAuth } from '../context/AuthContext';
@@ -27,48 +27,40 @@ export default function BookAppointmentPage() {
   const [submitting, setSubmitting] = useState(false);
   const [bookingResult, setBookingResult] = useState(null);
 
-  useEffect(() => {
-    let active = true;
-
-    async function loadDoctors() {
-      try {
-        const res = await api('/doctors');
-        if (!res.ok) throw new Error();
-        const body = await res.json();
-        if (active) {
-          setDoctors(body.data || []);
-        }
-      } catch {
-        if (active) {
-          setDoctorsError('Unable to load doctors list. Please refresh.');
-        }
-      } finally {
-        if (active) {
-          setDoctorsLoading(false);
-        }
-      }
+  const refreshDoctors = useCallback(async ({ showSpinner = false } = {}) => {
+    if (showSpinner) setDoctorsLoading(true);
+    try {
+      const res = await api('/doctors');
+      if (!res.ok) throw new Error();
+      const body = await res.json();
+      const list = body.data || [];
+      setDoctors(list);
+      setDoctorsError('');
+      // Clear selected doctor if it was marked unavailable on the server
+      setDoctorId((prevId) => {
+        if (!prevId) return prevId;
+        const match = list.find((d) => d._id === prevId);
+        return match && !match.isAvailable ? '' : prevId;
+      });
+    } catch {
+      setDoctorsError('Unable to load doctors list. Please refresh.');
+    } finally {
+      if (showSpinner) setDoctorsLoading(false);
     }
-
-    loadDoctors();
-    return () => {
-      active = false;
-    };
   }, []);
 
-  // Load already-booked slots specifically for the selected doctor + date
-  useEffect(() => {
-    if (!doctorId || !date) {
-      setBookedSlots([]);
-      return;
-    }
+  const refreshBookedSlots = useCallback(
+    async (targetDoctorId = doctorId, targetDate = date) => {
+      if (!targetDoctorId || !targetDate) {
+        setBookedSlots([]);
+        setSlotsLoading(false);
+        return;
+      }
 
-    let active = true;
-    setSlotsLoading(true);
-
-    async function loadBookedSlots() {
+      setSlotsLoading(true);
       try {
         const res = await api(
-          `/appointments/booked-slots?doctorId=${encodeURIComponent(doctorId)}&date=${encodeURIComponent(date)}`,
+          `/appointments/booked-slots?doctorId=${encodeURIComponent(targetDoctorId)}&date=${encodeURIComponent(targetDate)}`,
           { token }
         );
         if (res.status === 401) {
@@ -78,37 +70,85 @@ export default function BookAppointmentPage() {
         }
         if (!res.ok) return;
         const body = await res.json();
-        if (!active) return;
-
         const taken = body.data || [];
         setBookedSlots(taken);
-        // Move selection off an already-booked slot onto the first available one
+        // Move selection off a newly booked/unoffered slot, or onto the first slot that reopens
         setTimeSlot((prev) => {
-          if (prev && !taken.includes(prev)) return prev;
-          return SLOTS.find((slot) => !taken.includes(slot)) || '';
+          const allowed = offeredSlots;
+          if (prev && allowed.includes(prev) && !taken.includes(prev)) return prev;
+          return allowed.find((slot) => !taken.includes(slot)) || '';
         });
       } catch {
         // Keep booking usable; server clash check still protects against double-booking
       } finally {
-        if (active) {
-          setSlotsLoading(false);
-        }
+        setSlotsLoading(false);
       }
+    },
+    [doctorId, date, offeredSlots, token, logout, navigate]
+  );
+
+  // Keep selected timeSlot aligned whenever the selected doctor's offeredSlots list changes
+  useEffect(() => {
+    setTimeSlot((prev) => {
+      if (prev && offeredSlots.includes(prev) && !bookedSlots.includes(prev)) return prev;
+      return offeredSlots.find((slot) => !bookedSlots.includes(slot)) || '';
+    });
+  }, [offeredSlots, bookedSlots]);
+
+  useEffect(() => {
+    refreshDoctors({ showSpinner: true });
+  }, [refreshDoctors]);
+
+  // Clear previous doctor's slots immediately and fetch fresh booked slots for doctor + date
+  useEffect(() => {
+    if (!doctorId || !date) {
+      setBookedSlots([]);
+      setSlotsLoading(false);
+      if (!doctorId) setTimeSlot((prev) => prev || SLOTS[0]);
+      return;
     }
 
-    loadBookedSlots();
-    return () => {
-      active = false;
+    setBookedSlots([]);
+    refreshBookedSlots(doctorId, date);
+  }, [doctorId, date, refreshBookedSlots]);
+
+  // Re-sync doctors & slot availability when returning to the tab (e.g. after cancellation elsewhere)
+  useEffect(() => {
+    const handleVisibilityOrFocus = () => {
+      if (document.visibilityState && document.visibilityState !== 'visible') return;
+      refreshDoctors();
+      if (doctorId && date) {
+        refreshBookedSlots(doctorId, date);
+      }
     };
-  }, [doctorId, date, token, logout, navigate]);
+
+    window.addEventListener('focus', handleVisibilityOrFocus);
+    document.addEventListener('visibilitychange', handleVisibilityOrFocus);
+    return () => {
+      window.removeEventListener('focus', handleVisibilityOrFocus);
+      document.removeEventListener('visibilitychange', handleVisibilityOrFocus);
+    };
+  }, [refreshDoctors, refreshBookedSlots, doctorId, date]);
 
   // CRITICAL: Derived during render from doctor + visitType — NEVER stored in useState/useEffect
   const selectedDoctor = doctors.find((d) => d._id === doctorId);
+  const offeredSlots = useMemo(
+    () =>
+      selectedDoctor
+        ? Array.isArray(selectedDoctor.availableSlots)
+          ? selectedDoctor.availableSlots
+          : SLOTS
+        : SLOTS,
+    [selectedDoctor]
+  );
   const payable = selectedDoctor
     ? calculateFee(selectedDoctor.consultationFee, visitType)
     : 0;
 
-  const allSlotsBooked = Boolean(doctorId) && bookedSlots.length >= SLOTS.length;
+  const allSlotsBooked =
+    Boolean(doctorId) &&
+    offeredSlots.length > 0 &&
+    offeredSlots.every((slot) => bookedSlots.includes(slot));
 
   const handleSubmit = async (e) => {
     e.preventDefault();
@@ -118,6 +158,14 @@ export default function BookAppointmentPage() {
       setBookingResult({
         type: 'error',
         text: 'Please select an available doctor first.',
+      });
+      return;
+    }
+
+    if (!date) {
+      setBookingResult({
+        type: 'error',
+        text: 'Please choose a valid appointment date.',
       });
       return;
     }
@@ -151,12 +199,9 @@ export default function BookAppointmentPage() {
           type: 'error',
           text: body.message || 'Could not complete booking.',
         });
-        if (res.status === 409) {
-          setBookedSlots((prev) => (prev.includes(timeSlot) ? prev : [...prev, timeSlot]));
-          setTimeSlot((prev) => {
-            const nextTaken = bookedSlots.includes(prev) ? bookedSlots : [...bookedSlots, prev];
-            return SLOTS.find((slot) => !nextTaken.includes(slot)) || '';
-          });
+        if (res.status === 409 || res.status === 400) {
+          refreshBookedSlots(doctorId, date);
+          refreshDoctors();
         }
         return;
       }
@@ -165,7 +210,7 @@ export default function BookAppointmentPage() {
         ? bookedSlots
         : [...bookedSlots, timeSlot];
       setBookedSlots(nextTaken);
-      setTimeSlot(SLOTS.find((slot) => !nextTaken.includes(slot)) || '');
+      setTimeSlot(offeredSlots.find((slot) => !nextTaken.includes(slot)) || '');
 
       setBookingResult({
         type: 'success',
@@ -250,28 +295,34 @@ export default function BookAppointmentPage() {
 
             <div className="field-group">
               <span className="field-label">Time slot</span>
-              <div className="slot-grid" role="group" aria-label="Time slots">
-                {SLOTS.map((slot) => {
-                  const isBooked = Boolean(doctorId) && bookedSlots.includes(slot);
-                  return (
-                    <button
-                      key={slot}
-                      type="button"
-                      disabled={isBooked || slotsLoading}
-                      className={`slot-pill ${
-                        isBooked ? 'booked' : timeSlot === slot ? 'selected' : ''
-                      }`}
-                      onClick={() => {
-                        setTimeSlot(slot);
-                        setBookingResult(null);
-                      }}
-                    >
-                      <span>{slot}</span>
-                      {isBooked && <span className="slot-booked-tag">Booked</span>}
-                    </button>
-                  );
-                })}
-              </div>
+              {offeredSlots.length === 0 ? (
+                <p className="slot-helper-note">
+                  This doctor currently has no open slot timings configured.
+                </p>
+              ) : (
+                <div className="slot-grid" role="group" aria-label="Time slots">
+                  {offeredSlots.map((slot) => {
+                    const isBooked = Boolean(doctorId) && bookedSlots.includes(slot);
+                    return (
+                      <button
+                        key={slot}
+                        type="button"
+                        disabled={isBooked || slotsLoading}
+                        className={`slot-pill ${
+                          isBooked ? 'booked' : timeSlot === slot ? 'selected' : ''
+                        }`}
+                        onClick={() => {
+                          setTimeSlot(slot);
+                          setBookingResult(null);
+                        }}
+                      >
+                        <span>{slot}</span>
+                        {isBooked && <span className="slot-booked-tag">Booked</span>}
+                      </button>
+                    );
+                  })}
+                </div>
+              )}
               {allSlotsBooked && (
                 <p className="slot-helper-note">
                   All slots are booked for this doctor on {date}. Choose another date or doctor.
@@ -304,6 +355,7 @@ export default function BookAppointmentPage() {
               disabled={
                 submitting ||
                 doctorsLoading ||
+                slotsLoading ||
                 !timeSlot ||
                 (Boolean(doctorId) && bookedSlots.includes(timeSlot))
               }

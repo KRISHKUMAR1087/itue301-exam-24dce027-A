@@ -20,6 +20,10 @@ function parseUtcMidnightDate(dateInput) {
     return parsed;
   }
 
+  if (!/^\d{4}-\d{2}-\d{2}(?:T.*)?$/.test(trimmed)) {
+    return null;
+  }
+
   const parsed = new Date(trimmed);
   if (Number.isNaN(parsed.getTime())) {
     return null;

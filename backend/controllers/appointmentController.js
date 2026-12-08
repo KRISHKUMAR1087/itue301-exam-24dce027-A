@@ -4,7 +4,7 @@ const Doctor = require('../models/Doctor');
 const appointmentEvents = require('../events/appointmentEvents');
 const calculateFee = require('../utils/fee');
 const generateAppointmentNo = require('../utils/generateAppointmentNo');
-const { STATUS_FLOW } = require('../utils/constants');
+const { SLOTS, STATUS_FLOW } = require('../utils/constants');
 const { parseUtcMidnightDate } = require('../middleware/validateAppointment');
 
 /**
@@ -70,6 +70,14 @@ exports.bookAppointment = async (req, res, next) => {
       return res.status(400).json({
         success: false,
         message: 'Selected doctor is currently unavailable',
+      });
+    }
+
+    const doctorSlots = Array.isArray(doctor.availableSlots) ? doctor.availableSlots : SLOTS;
+    if (!doctorSlots.includes(timeSlot)) {
+      return res.status(400).json({
+        success: false,
+        message: `Selected time slot (${timeSlot}) is not offered by ${doctor.name}`,
       });
     }
 
@@ -238,6 +246,24 @@ exports.updateAppointmentStatus = async (req, res, next) => {
       return res.status(400).json({
         success: false,
         message: `Cannot change status from '${appointment.status}'`,
+      });
+    }
+
+    // Prevent doctors from checking in, consulting, or completing before the scheduled date arrives
+    const now = new Date();
+    const todayUtc = new Date(Date.UTC(now.getUTCFullYear(), now.getUTCMonth(), now.getUTCDate()));
+    const apptDateUtc = new Date(
+      Date.UTC(
+        appointment.date.getUTCFullYear(),
+        appointment.date.getUTCMonth(),
+        appointment.date.getUTCDate()
+      )
+    );
+
+    if (apptDateUtc > todayUtc) {
+      return res.status(400).json({
+        success: false,
+        message: `Cannot update status before the scheduled appointment date (${apptDateUtc.toISOString().slice(0, 10)})`,
       });
     }
 

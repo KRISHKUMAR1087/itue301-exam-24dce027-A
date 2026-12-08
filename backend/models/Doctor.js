@@ -1,4 +1,5 @@
 const mongoose = require('mongoose');
+const { SLOTS } = require('../utils/constants');
 
 const doctorSchema = new mongoose.Schema(
   {
@@ -21,6 +22,14 @@ const doctorSchema = new mongoose.Schema(
     isAvailable: {
       type: Boolean,
       default: true,
+    },
+    availableSlots: {
+      type: [String],
+      enum: {
+        values: SLOTS,
+        message: 'Invalid time slot in availableSlots',
+      },
+      default: () => [...SLOTS],
     },
   },
   { timestamps: true }

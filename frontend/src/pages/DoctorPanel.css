@@ -17,6 +17,18 @@
   margin-bottom: 0;
 }
 
+.doctor-tools-meta {
+  display: inline-flex;
+  align-items: center;
+  gap: 10px;
+}
+
+.doctor-refresh-btn {
+  height: 32px;
+  padding: 0 12px;
+  font-size: 12px;
+}
+
 .doctor-queue-count {
   font-size: 13px;
   font-weight: 500;
@@ -141,10 +153,88 @@
   text-transform: uppercase;
 }
 
+.doctor-action-wrap {
+  display: inline-flex;
+  align-items: center;
+  gap: 10px;
+  flex-wrap: wrap;
+}
+
+.doctor-scheduled-note {
+  font-size: 12px;
+  font-weight: 500;
+  color: var(--muted);
+}
+
 .doctor-advance-btn {
   height: 36px;
   padding: 0 16px;
   font-size: 13px;
+}
+
+.doctor-side-stack {
+  display: flex;
+  flex-direction: column;
+  gap: 20px;
+}
+
+.doctor-slots-card {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+
+.doctor-slots-hint {
+  margin: 0;
+  font-size: 13px;
+  color: var(--muted);
+}
+
+.doctor-slots-grid {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 8px;
+}
+
+.doctor-slot-toggle {
+  height: 36px;
+  border-radius: 999px;
+  border: 1px solid var(--border);
+  background-color: var(--surface);
+  color: var(--muted);
+  font-size: 13px;
+  font-weight: 600;
+  cursor: pointer;
+  transition: background-color 150ms ease, color 150ms ease, border-color 150ms ease;
+}
+
+.doctor-slot-toggle:hover {
+  border-color: var(--navy);
+  color: var(--navy);
+}
+
+.doctor-slot-toggle.active {
+  background-color: var(--navy);
+  color: var(--surface);
+  border-color: var(--navy);
+}
+
+.doctor-slots-notice {
+  margin: 0;
+  font-size: 13px;
+  font-weight: 600;
+}
+
+.doctor-slots-notice.success {
+  color: #1B7F2E;
+}
+
+.doctor-slots-notice.error {
+  color: var(--danger);
+}
+
+.doctor-save-slots-btn {
+  width: 100%;
 }
 
 .doctor-notes-card {

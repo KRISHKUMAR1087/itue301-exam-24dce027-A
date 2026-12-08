@@ -14,7 +14,7 @@
 
 .login-card {
   width: 100%;
-  max-width: 420px;
+  max-width: 440px;
   padding: 32px;
 }
 
@@ -22,8 +22,8 @@
   display: flex;
   flex-direction: column;
   align-items: center;
-  gap: 10px;
-  margin-bottom: 24px;
+  gap: 8px;
+  margin-bottom: 22px;
   text-align: center;
 }
 
@@ -58,6 +58,74 @@
   color: var(--muted);
 }
 
+.auth-tabs {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 4px;
+  padding: 4px;
+  border-radius: 999px;
+  background-color: var(--bg);
+  margin-bottom: 14px;
+}
+
+.auth-tab-btn {
+  height: 38px;
+  border: none;
+  border-radius: 999px;
+  background: transparent;
+  color: var(--muted);
+  font-size: 14px;
+  font-weight: 600;
+  cursor: pointer;
+  transition: background-color 150ms ease, color 150ms ease;
+}
+
+.auth-tab-btn.active {
+  background-color: var(--navy);
+  color: var(--surface);
+}
+
+.role-toggle-wrap {
+  margin-bottom: 18px;
+}
+
+.role-toggle-label {
+  display: block;
+  font-size: 13px;
+  font-weight: 500;
+  color: var(--muted);
+  margin-bottom: 6px;
+}
+
+.role-toggle {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 8px;
+}
+
+.role-option-btn {
+  height: 40px;
+  border-radius: 999px;
+  border: 1px solid var(--border);
+  background-color: var(--surface);
+  color: var(--muted);
+  font-size: 14px;
+  font-weight: 600;
+  cursor: pointer;
+  transition: background-color 150ms ease, color 150ms ease, border-color 150ms ease;
+}
+
+.role-option-btn:hover {
+  border-color: var(--navy);
+  color: var(--navy);
+}
+
+.role-option-btn.active {
+  background-color: var(--sky-1);
+  border-color: var(--navy);
+  color: var(--navy);
+}
+
 .login-pill-input {
   border-radius: 999px;
   padding: 0 18px;
@@ -68,6 +136,31 @@
   font-size: 13px;
   font-weight: 500;
   color: var(--danger);
+}
+
+.login-success {
+  margin: 0 0 16px;
+  padding: 10px 14px;
+  border-radius: 14px;
+  background-color: var(--sky-1);
+  font-size: 13px;
+  font-weight: 600;
+  color: var(--navy);
+}
+
+.doctor-signup-notice {
+  padding: 18px;
+  border-radius: 14px;
+  background-color: var(--bg);
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+}
+
+.doctor-signup-notice p {
+  margin: 0;
+  font-size: 14px;
+  color: var(--text);
 }
 
 .login-submit {

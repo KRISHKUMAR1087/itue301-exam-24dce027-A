@@ -21,26 +21,44 @@ export default function NavBar() {
         <span className="brand-name">MediSlot</span>
       </div>
 
+      {/* Strict portal separation: doctors only see Doctor Portal links; patients only see Patient Portal links */}
       <nav className="navbar-links" aria-label="Main navigation">
-        <NavLink
-          to="/book"
-          className={({ isActive }) => (isActive ? 'nav-pill active' : 'nav-pill')}
-        >
-          Book
-        </NavLink>
-        <NavLink
-          to="/my-appointments"
-          className={({ isActive }) => (isActive ? 'nav-pill active' : 'nav-pill')}
-        >
-          My appointments
-        </NavLink>
-        {role === 'doctor' && (
-          <NavLink
-            to="/doctor"
-            className={({ isActive }) => (isActive ? 'nav-pill active' : 'nav-pill')}
-          >
-            Doctor panel
-          </NavLink>
+        {role === 'doctor' ? (
+          <>
+            <NavLink
+              to="/doctor"
+              className={({ isActive }) => (isActive ? 'nav-pill active' : 'nav-pill')}
+            >
+              Doctor panel
+            </NavLink>
+            <NavLink
+              to="/profile"
+              className={({ isActive }) => (isActive ? 'nav-pill active' : 'nav-pill')}
+            >
+              Profile
+            </NavLink>
+          </>
+        ) : (
+          <>
+            <NavLink
+              to="/book"
+              className={({ isActive }) => (isActive ? 'nav-pill active' : 'nav-pill')}
+            >
+              Book
+            </NavLink>
+            <NavLink
+              to="/my-appointments"
+              className={({ isActive }) => (isActive ? 'nav-pill active' : 'nav-pill')}
+            >
+              My appointments
+            </NavLink>
+            <NavLink
+              to="/profile"
+              className={({ isActive }) => (isActive ? 'nav-pill active' : 'nav-pill')}
+            >
+              Profile
+            </NavLink>
+          </>
         )}
       </nav>
 

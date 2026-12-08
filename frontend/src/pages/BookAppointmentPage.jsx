@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react';
-import { Link, useNavigate } from 'react-router-dom';
+import { useNavigate } from 'react-router-dom';
 import { api } from '../api/client';
 import { useAuth } from '../context/AuthContext';
 import { SLOTS, VISIT_TYPES } from '../utils/constants';
@@ -8,7 +8,7 @@ import { formatLiveDate, getTodayUTCInput } from '../utils/formatDate';
 import './BookAppointmentPage.css';
 
 export default function BookAppointmentPage() {
-  const { user, token, role, logout } = useAuth();
+  const { user, token, logout } = useAuth();
   const navigate = useNavigate();
 
   const [doctors, setDoctors] = useState([]);
@@ -118,15 +118,6 @@ export default function BookAppointmentPage() {
       <div className="book-grid">
         <section className="card">
           <h2 className="card-title">Book an appointment</h2>
-
-          {role === 'doctor' && (
-            <p className="doctors-status-msg error" role="note">
-              Signed in as a doctor — booking requires a patient account.{' '}
-              <Link to="/doctor" style={{ textDecoration: 'underline' }}>
-                Go to Doctor panel
-              </Link>
-            </p>
-          )}
 
           {doctorsLoading && (
             <p className="doctors-status-msg">Loading doctors…</p>

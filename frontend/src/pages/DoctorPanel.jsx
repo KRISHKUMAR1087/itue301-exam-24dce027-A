@@ -45,18 +45,16 @@ export default function DoctorPanel() {
           <h2 className="card-title">Consultation guidelines</h2>
           <ul className="doctor-notes-list">
             <li>
-              Appointment transitions move strictly forward one stage at a time.
+              Advance each patient visit sequentially from booked through completed.
             </li>
             <li>
-              Toggling doctor availability immediately invalidates the{' '}
-              <code>doctors:all</code> cache entry.
+              Update your clinic availability in your Profile before morning hours.
             </li>
             <li>
-              Video consultations are billed at 80% of standard consultation fee.
+              Video consultations automatically include a 20% telehealth discount.
             </li>
             <li>
-              This panel is lazy-loaded via <code>React.lazy</code> so patients never
-              download doctor-only code.
+              Confirm patient check-in before starting the consultation session.
             </li>
           </ul>
         </aside>

@@ -1,6 +1,7 @@
 const bcrypt = require('bcrypt');
 const jwt = require('jsonwebtoken');
 const User = require('../models/User');
+const Doctor = require('../models/Doctor');
 
 /**
  * POST /api/v1/auth/register
@@ -92,8 +93,47 @@ exports.login = async (req, res, next) => {
         user: {
           id: user._id,
           name: user.name,
+          email: user.email,
+          phone: user.phone,
           role: user.role,
         },
+      },
+    });
+  } catch (err) {
+    return next(err);
+  }
+};
+
+/**
+ * GET /api/v1/auth/me
+ * Protected endpoint returning the authenticated user's profile (plus matched
+ * doctor metadata when role is 'doctor'). Never returns password hash.
+ */
+exports.getMe = async (req, res, next) => {
+  try {
+    const user = await User.findById(req.user.id).lean();
+    if (!user) {
+      return res.status(404).json({
+        success: false,
+        message: 'User not found',
+      });
+    }
+
+    let doctorProfile = null;
+    if (user.role === 'doctor') {
+      doctorProfile = await Doctor.findOne({ name: user.name }).lean();
+    }
+
+    return res.status(200).json({
+      success: true,
+      data: {
+        id: user._id,
+        name: user.name,
+        email: user.email,
+        phone: user.phone,
+        role: user.role,
+        createdAt: user.createdAt,
+        ...(doctorProfile ? { doctorProfile } : {}),
       },
     });
   } catch (err) {

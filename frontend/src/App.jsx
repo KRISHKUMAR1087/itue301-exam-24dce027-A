@@ -6,9 +6,20 @@ import ProtectedRoute from './components/ProtectedRoute';
 import LoginPage from './pages/LoginPage';
 import BookAppointmentPage from './pages/BookAppointmentPage';
 import MyAppointmentsPage from './pages/MyAppointmentsPage';
+import ProfilePage from './pages/ProfilePage';
 
 // DoctorPanel is imported ONLY via React.lazy so Vite splits it into a separate on-demand chunk
 const DoctorPanel = lazy(() => import('./pages/DoctorPanel'));
+
+function PatientRouteGuard({ children }) {
+  const { role } = useAuth();
+
+  if (role === 'doctor') {
+    return <Navigate to="/doctor" replace />;
+  }
+
+  return children;
+}
 
 function DoctorRouteGuard() {
   const { role } = useAuth();
@@ -42,7 +53,9 @@ function AppRoutes() {
           path="/book"
           element={
             <ProtectedRoute>
-              <BookAppointmentPage />
+              <PatientRouteGuard>
+                <BookAppointmentPage />
+              </PatientRouteGuard>
             </ProtectedRoute>
           }
         />
@@ -50,7 +63,9 @@ function AppRoutes() {
           path="/my-appointments"
           element={
             <ProtectedRoute>
-              <MyAppointmentsPage />
+              <PatientRouteGuard>
+                <MyAppointmentsPage />
+              </PatientRouteGuard>
             </ProtectedRoute>
           }
         />
@@ -59,6 +74,14 @@ function AppRoutes() {
           element={
             <ProtectedRoute>
               <DoctorRouteGuard />
+            </ProtectedRoute>
+          }
+        />
+        <Route
+          path="/profile"
+          element={
+            <ProtectedRoute>
+              <ProfilePage />
             </ProtectedRoute>
           }
         />

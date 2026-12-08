@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react';
-import { Link, useNavigate } from 'react-router-dom';
+import { useNavigate } from 'react-router-dom';
 import { api } from '../api/client';
 import { useAuth } from '../context/AuthContext';
 import AppointmentCard from '../components/AppointmentCard';
@@ -8,13 +8,12 @@ import { formatLiveDate } from '../utils/formatDate';
 import './MyAppointmentsPage.css';
 
 export default function MyAppointmentsPage() {
-  const { user, token, role, logout } = useAuth();
+  const { user, token, logout } = useAuth();
   const navigate = useNavigate();
 
   const [appointments, setAppointments] = useState([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState(null);
-  const [isForbidden, setIsForbidden] = useState(false);
   const [actionError, setActionError] = useState('');
 
   const [statusFilter, setStatusFilter] = useState('All');
@@ -29,15 +28,6 @@ export default function MyAppointmentsPage() {
         if (res.status === 401) {
           logout();
           navigate('/');
-          return;
-        }
-        if (res.status === 403) {
-          if (active) {
-            setIsForbidden(true);
-            setError(
-              'Patient appointments are only available to patient accounts. Switch to Doctor panel or sign in as a patient.'
-            );
-          }
           return;
         }
         if (!res.ok) {
@@ -164,11 +154,6 @@ export default function MyAppointmentsPage() {
           <p className="appointments-error" role="alert">
             {error}
           </p>
-          {isForbidden && role === 'doctor' && (
-            <Link to="/doctor" className="btn-primary">
-              Go to Doctor panel
-            </Link>
-          )}
         </div>
       )}
 

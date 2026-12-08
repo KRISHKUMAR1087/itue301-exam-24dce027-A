@@ -4,10 +4,15 @@ const { SLOTS } = require('../utils/constants');
 
 const DOCTORS_CACHE_KEY = 'doctors:all';
 
-function normalizeDoctorSlots(doc) {
+const DEFAULT_DAYS = [1, 2, 3, 4, 5, 6];
+
+function normalizeDoctorDoc(doc) {
   return {
     ...doc,
+    experience: typeof doc.experience === 'number' ? doc.experience : 5,
     availableSlots: Array.isArray(doc.availableSlots) ? doc.availableSlots : [...SLOTS],
+    availableDays: Array.isArray(doc.availableDays) ? doc.availableDays : [...DEFAULT_DAYS],
+    blockedDates: Array.isArray(doc.blockedDates) ? doc.blockedDates : [],
   };
 }
 
@@ -29,7 +34,7 @@ exports.getDoctors = async (req, res, next) => {
 
     // Use .lean() for plain JS objects that are lighter and safe to store in node-cache
     const rawDoctors = await Doctor.find().lean();
-    const doctors = rawDoctors.map(normalizeDoctorSlots);
+    const doctors = rawDoctors.map(normalizeDoctorDoc);
     cache.set(DOCTORS_CACHE_KEY, doctors);
 
     res.set('X-Cache', 'MISS');
@@ -56,7 +61,48 @@ exports.toggleAvailability = async (req, res, next) => {
       });
     }
 
-    const { isAvailable, availableSlots } = req.body || {};
+    const {
+      isAvailable,
+      availableSlots,
+      availableDays,
+      blockedDates,
+      specialization,
+      experience,
+    } = req.body || {};
+
+    if (specialization !== undefined) {
+      if (typeof specialization !== 'string' || !specialization.trim()) {
+        return res.status(400).json({
+          success: false,
+          message: 'Specialization cannot be empty',
+        });
+      }
+      doctor.specialization = specialization.trim();
+    }
+
+    if (experience !== undefined) {
+      const years = Number(experience);
+      if (!Number.isFinite(years) || years < 0 || years > 60) {
+        return res.status(400).json({
+          success: false,
+          message: 'Experience must be a number between 0 and 60',
+        });
+      }
+      doctor.experience = years;
+    }
+
+    if (blockedDates !== undefined) {
+      if (
+        !Array.isArray(blockedDates) ||
+        blockedDates.some((d) => typeof d !== 'string' || !/^\d{4}-\d{2}-\d{2}$/.test(d))
+      ) {
+        return res.status(400).json({
+          success: false,
+          message: 'Invalid blockedDates. Expected YYYY-MM-DD strings.',
+        });
+      }
+      doctor.blockedDates = Array.from(new Set(blockedDates)).sort();
+    }
 
     if (availableSlots !== undefined) {
       if (
@@ -72,9 +118,28 @@ exports.toggleAvailability = async (req, res, next) => {
       doctor.availableSlots = SLOTS.filter((slot) => availableSlots.includes(slot));
     }
 
+    if (availableDays !== undefined) {
+      if (
+        !Array.isArray(availableDays) ||
+        availableDays.some((day) => !Number.isInteger(day) || day < 0 || day > 6)
+      ) {
+        return res.status(400).json({
+          success: false,
+          message: 'Invalid availableDays. Use integers 0 (Sun) to 6 (Sat).',
+        });
+      }
+      doctor.availableDays = [0, 1, 2, 3, 4, 5, 6].filter((day) => availableDays.includes(day));
+    }
+
     if (typeof isAvailable === 'boolean') {
       doctor.isAvailable = isAvailable;
-    } else if (availableSlots === undefined) {
+    } else if (
+      availableSlots === undefined &&
+      availableDays === undefined &&
+      blockedDates === undefined &&
+      specialization === undefined &&
+      experience === undefined
+    ) {
       doctor.isAvailable = !doctor.isAvailable;
     }
 

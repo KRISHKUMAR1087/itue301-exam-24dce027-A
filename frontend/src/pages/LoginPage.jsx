@@ -239,16 +239,18 @@ export default function LoginPage() {
 
               <div className="field-group">
                 <label className="field-label" htmlFor="auth-email">
-                  Email address
+                  {mode === 'signin' ? 'Email or 10-digit mobile' : 'Email address'}
                 </label>
                 <input
                   id="auth-email"
-                  type="email"
+                  type={mode === 'signin' ? 'text' : 'email'}
                   className="input-control login-pill-input"
                   placeholder={
                     portalRole === 'doctor'
-                      ? 'doctor@medislot.com'
-                      : 'patient@medislot.com'
+                      ? 'doctor@medislot.com or mobile'
+                      : mode === 'signin'
+                        ? 'patient@medislot.com or 9876543210'
+                        : 'patient@medislot.com'
                   }
                   value={email}
                   onChange={(e) => setEmail(e.target.value)}

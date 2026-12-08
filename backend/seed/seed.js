@@ -27,18 +27,21 @@ async function seedDatabase() {
       {
         name: 'Dr. Aarav Mehta',
         specialization: 'General Physician',
+        experience: 8,
         consultationFee: 500,
         isAvailable: true,
       },
       {
         name: 'Dr. Priya Nair',
         specialization: 'Dermatologist',
+        experience: 6,
         consultationFee: 800,
         isAvailable: true,
       },
       {
         name: 'Dr. Vikram Shah',
         specialization: 'Cardiologist',
+        experience: 12,
         consultationFee: 1200,
         isAvailable: false,
       },

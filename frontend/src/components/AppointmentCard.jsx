@@ -19,6 +19,7 @@ export default function AppointmentCard({
   status,
   fee,
   onCancel,
+  onReschedule,
 }) {
   const pillStyle = STATUS_COLORS[status] || STATUS_COLORS.cancelled;
 
@@ -65,6 +66,15 @@ export default function AppointmentCard({
 
         <div className="appt-actions">
           <span className="appt-fee">₹{fee}</span>
+          {status === 'booked' && onReschedule && (
+            <button
+              type="button"
+              className="btn-secondary appt-reschedule-btn"
+              onClick={() => onReschedule(appointmentNo)}
+            >
+              Reschedule
+            </button>
+          )}
           {status === 'booked' && (
             <button
               type="button"

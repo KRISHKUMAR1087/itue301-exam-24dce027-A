@@ -119,3 +119,9 @@
   font-weight: 600;
   color: var(--navy);
 }
+
+.appt-reschedule-btn {
+  height: 36px;
+  padding: 0 14px;
+  font-size: 13px;
+}

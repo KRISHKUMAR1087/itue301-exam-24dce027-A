@@ -2,7 +2,12 @@ import { useCallback, useEffect, useMemo, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { api } from '../api/client';
 import { useAuth } from '../context/AuthContext';
-import { SLOTS, VISIT_TYPES } from '../utils/constants';
+import {
+  DEFAULT_AVAILABLE_DAYS,
+  SLOTS,
+  VISIT_TYPES,
+  WEEK_DAYS,
+} from '../utils/constants';
 import { calculateFee } from '../utils/fee';
 import { getTodayUTCInput } from '../utils/formatDate';
 import './BookAppointmentPage.css';
@@ -16,6 +21,7 @@ export default function BookAppointmentPage() {
   const [doctorsError, setDoctorsError] = useState('');
 
   // Controlled booking form state
+  const [doctorSearch, setDoctorSearch] = useState('');
   const [doctorId, setDoctorId] = useState('');
   const [date, setDate] = useState(getTodayUTCInput);
   const [timeSlot, setTimeSlot] = useState(SLOTS[0]);
@@ -130,6 +136,14 @@ export default function BookAppointmentPage() {
     };
   }, [refreshDoctors, refreshBookedSlots, doctorId, date]);
 
+  const docQuery = doctorSearch.trim().toLowerCase();
+  const filteredDoctors = doctors.filter(
+    (doc) =>
+      !docQuery ||
+      String(doc.name || '').toLowerCase().includes(docQuery) ||
+      String(doc.specialization || '').toLowerCase().includes(docQuery)
+  );
+
   // CRITICAL: Derived during render from doctor + visitType — NEVER stored in useState/useEffect
   const selectedDoctor = doctors.find((d) => d._id === doctorId);
   const offeredSlots = useMemo(
@@ -141,6 +155,29 @@ export default function BookAppointmentPage() {
         : SLOTS,
     [selectedDoctor]
   );
+  const offeredDays = useMemo(
+    () =>
+      selectedDoctor
+        ? Array.isArray(selectedDoctor.availableDays)
+          ? selectedDoctor.availableDays
+          : DEFAULT_AVAILABLE_DAYS
+        : WEEK_DAYS.map((d) => d.id),
+    [selectedDoctor]
+  );
+
+  const selectedDayOfWeek = date ? new Date(`${date}T00:00:00.000Z`).getUTCDay() : null;
+  const isSelectedDayOpen =
+    !selectedDoctor || selectedDayOfWeek === null || offeredDays.includes(selectedDayOfWeek);
+  const isDateBlocked =
+    Boolean(selectedDoctor) &&
+    Boolean(date) &&
+    Array.isArray(selectedDoctor.blockedDates) &&
+    selectedDoctor.blockedDates.includes(date);
+  const selectedDayLabel =
+    selectedDayOfWeek !== null
+      ? WEEK_DAYS.find((d) => d.id === selectedDayOfWeek)?.label || ''
+      : '';
+
   const payable = selectedDoctor
     ? calculateFee(selectedDoctor.consultationFee, visitType)
     : 0;
@@ -166,6 +203,22 @@ export default function BookAppointmentPage() {
       setBookingResult({
         type: 'error',
         text: 'Please choose a valid appointment date.',
+      });
+      return;
+    }
+
+    if (!isSelectedDayOpen) {
+      setBookingResult({
+        type: 'error',
+        text: `${selectedDoctor?.name || 'Selected doctor'} is not available on ${selectedDayLabel}. Please pick another date.`,
+      });
+      return;
+    }
+
+    if (isDateBlocked) {
+      setBookingResult({
+        type: 'error',
+        text: `${selectedDoctor?.name || 'Selected doctor'} has blocked ${date} (holiday/unavailable). Please choose another date.`,
       });
       return;
     }
@@ -247,6 +300,20 @@ export default function BookAppointmentPage() {
 
           <form onSubmit={handleSubmit}>
             <div className="field-group">
+              <label className="field-label" htmlFor="doctor-search">
+                Search doctor (name or specialization)
+              </label>
+              <input
+                id="doctor-search"
+                type="search"
+                className="input-control"
+                placeholder="e.g. Cardiologist or Aarav"
+                value={doctorSearch}
+                onChange={(e) => setDoctorSearch(e.target.value)}
+              />
+            </div>
+
+            <div className="field-group">
               <label className="field-label" htmlFor="doctor-select">
                 Doctor
               </label>
@@ -262,13 +329,13 @@ export default function BookAppointmentPage() {
                 required
               >
                 <option value="">Select an available doctor</option>
-                {doctors.map((doc) => (
+                {filteredDoctors.map((doc) => (
                   <option
                     key={doc._id}
                     value={doc._id}
                     disabled={!doc.isAvailable}
                   >
-                    {doc.name} — {doc.specialization} (₹{doc.consultationFee})
+                    {doc.name} — {doc.specialization} ({doc.experience ?? 5} yrs, ₹{doc.consultationFee})
                     {!doc.isAvailable ? ' [Unavailable]' : ''}
                   </option>
                 ))}
@@ -291,11 +358,35 @@ export default function BookAppointmentPage() {
                 }}
                 required
               />
+              {selectedDoctor && (
+                <p className="slot-helper-note">
+                  Available days:{' '}
+                  {offeredDays.length === 0
+                    ? 'None'
+                    : WEEK_DAYS.filter((d) => offeredDays.includes(d.id))
+                        .map((d) => d.short)
+                        .join(', ')}
+                </p>
+              )}
+              {!isSelectedDayOpen && (
+                <p className="doctors-status-msg error" role="alert">
+                  {selectedDoctor.name} does not consult on {selectedDayLabel}. Choose another date.
+                </p>
+              )}
+              {isSelectedDayOpen && isDateBlocked && (
+                <p className="doctors-status-msg error" role="alert">
+                  {selectedDoctor.name} has marked {date} as unavailable (holiday). Choose another date.
+                </p>
+              )}
             </div>
 
             <div className="field-group">
               <span className="field-label">Time slot</span>
-              {offeredSlots.length === 0 ? (
+              {!isSelectedDayOpen || isDateBlocked ? (
+                <p className="slot-helper-note">
+                  No slots are open on {isDateBlocked ? date : selectedDayLabel} for this doctor.
+                </p>
+              ) : offeredSlots.length === 0 ? (
                 <p className="slot-helper-note">
                   This doctor currently has no open slot timings configured.
                 </p>
@@ -356,6 +447,8 @@ export default function BookAppointmentPage() {
                 submitting ||
                 doctorsLoading ||
                 slotsLoading ||
+                !isSelectedDayOpen ||
+                isDateBlocked ||
                 !timeSlot ||
                 (Boolean(doctorId) && bookedSlots.includes(timeSlot))
               }
@@ -372,8 +465,9 @@ export default function BookAppointmentPage() {
 
           {selectedDoctor && (
             <p className="fee-summary-line">
-              <strong>{selectedDoctor.name}</strong> · {selectedDoctor.specialization} ·{' '}
-              {visitType} {timeSlot ? `at ${timeSlot}` : '(no free slot selected)'}
+              <strong>{selectedDoctor.name}</strong> · {selectedDoctor.specialization} (
+              {selectedDoctor.experience ?? 5} yrs exp.) · {visitType}{' '}
+              {timeSlot ? `at ${timeSlot}` : '(no free slot selected)'}
             </p>
           )}
 

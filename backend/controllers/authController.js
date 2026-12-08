@@ -2,6 +2,7 @@ const bcrypt = require('bcrypt');
 const jwt = require('jsonwebtoken');
 const User = require('../models/User');
 const Doctor = require('../models/Doctor');
+const cache = require('../utils/cache');
 const { SLOTS } = require('../utils/constants');
 
 /**
@@ -67,23 +68,29 @@ exports.register = async (req, res, next) => {
  */
 exports.login = async (req, res, next) => {
   try {
-    const { email, password } = req.body || {};
+    const { email, identifier, password } = req.body || {};
+    const rawLoginId = typeof email === 'string' && email.trim() ? email : identifier;
 
     if (
-      !email ||
+      !rawLoginId ||
       !password ||
-      typeof email !== 'string' ||
+      typeof rawLoginId !== 'string' ||
       typeof password !== 'string' ||
-      !email.trim()
+      !rawLoginId.trim()
     ) {
       return res.status(400).json({
         success: false,
-        message: 'Email and password are required',
+        message: 'Email or mobile and password are required',
       });
     }
 
+    const normalizedId = rawLoginId.trim();
+    const query = /^\d{10}$/.test(normalizedId)
+      ? { phone: normalizedId }
+      : { email: normalizedId.toLowerCase() };
+
     // Explicitly include password because User schema sets select: false
-    const user = await User.findOne({ email: email.toLowerCase().trim() }).select('+password');
+    const user = await User.findOne(query).select('+password');
     if (!user) {
       return res.status(401).json({
         success: false,
@@ -123,6 +130,8 @@ exports.login = async (req, res, next) => {
   }
 };
 
+const DEFAULT_DAYS = [1, 2, 3, 4, 5, 6];
+
 /**
  * GET /api/v1/auth/me
  * Protected endpoint returning the authenticated user's profile (plus matched
@@ -144,9 +153,16 @@ exports.getMe = async (req, res, next) => {
       if (matchedDoctor) {
         doctorProfile = {
           ...matchedDoctor,
+          experience: typeof matchedDoctor.experience === 'number' ? matchedDoctor.experience : 5,
           availableSlots: Array.isArray(matchedDoctor.availableSlots)
             ? matchedDoctor.availableSlots
             : [...SLOTS],
+          availableDays: Array.isArray(matchedDoctor.availableDays)
+            ? matchedDoctor.availableDays
+            : [...DEFAULT_DAYS],
+          blockedDates: Array.isArray(matchedDoctor.blockedDates)
+            ? matchedDoctor.blockedDates
+            : [],
         };
       }
     }
@@ -162,6 +178,194 @@ exports.getMe = async (req, res, next) => {
         createdAt: user.createdAt,
         ...(doctorProfile ? { doctorProfile } : {}),
       },
+    });
+  } catch (err) {
+    return next(err);
+  }
+};
+
+/**
+ * PATCH /api/v1/auth/password
+ * Allows the authenticated user to change their password after verifying the current password.
+ */
+exports.changePassword = async (req, res, next) => {
+  try {
+    const { currentPassword, newPassword } = req.body || {};
+
+    if (
+      !currentPassword ||
+      !newPassword ||
+      typeof currentPassword !== 'string' ||
+      typeof newPassword !== 'string' ||
+      newPassword.trim().length < 6
+    ) {
+      return res.status(400).json({
+        success: false,
+        message: 'Current password and a new password (at least 6 characters) are required',
+      });
+    }
+
+    const user = await User.findById(req.user.id).select('+password');
+    if (!user) {
+      return res.status(404).json({
+        success: false,
+        message: 'User not found',
+      });
+    }
+
+    const matches = await bcrypt.compare(currentPassword, user.password);
+    if (!matches) {
+      return res.status(400).json({
+        success: false,
+        message: 'Current password is incorrect',
+      });
+    }
+
+    user.password = await bcrypt.hash(newPassword, 10);
+    await user.save();
+
+    return res.status(200).json({
+      success: true,
+      message: 'Password updated successfully',
+    });
+  } catch (err) {
+    return next(err);
+  }
+};
+
+/**
+ * PATCH /api/v1/auth/me
+ * Allows the logged-in user (patient or doctor) to update their name and phone number.
+ * Never allows role or password hash tampering through this endpoint.
+ */
+exports.updateMe = async (req, res, next) => {
+  try {
+    const { name, phone } = req.body || {};
+    const user = await User.findById(req.user.id);
+    if (!user) {
+      return res.status(404).json({
+        success: false,
+        message: 'User not found',
+      });
+    }
+
+    const previousName = user.name;
+
+    if (name !== undefined) {
+      if (typeof name !== 'string' || !name.trim()) {
+        return res.status(400).json({
+          success: false,
+          message: 'Validation failed',
+          errors: ['Name is required'],
+        });
+      }
+      user.name = name.trim();
+    }
+
+    if (phone !== undefined) {
+      if (typeof phone !== 'string') {
+        return res.status(400).json({
+          success: false,
+          message: 'Validation failed',
+          errors: ['Phone number must be a string'],
+        });
+      }
+      user.phone = phone.trim() === '' ? undefined : phone.trim();
+    }
+
+    await user.save();
+
+    if (user.role === 'doctor' && user.name !== previousName) {
+      const updatedDoc = await Doctor.findOneAndUpdate(
+        { name: previousName },
+        { name: user.name },
+        { new: true }
+      );
+      if (updatedDoc) {
+        cache.del('doctors:all');
+      }
+    }
+
+    let doctorProfile = null;
+    if (user.role === 'doctor') {
+      const matchedDoctor = await Doctor.findOne({ name: user.name }).lean();
+      if (matchedDoctor) {
+        doctorProfile = {
+          ...matchedDoctor,
+          experience: typeof matchedDoctor.experience === 'number' ? matchedDoctor.experience : 5,
+          availableSlots: Array.isArray(matchedDoctor.availableSlots)
+            ? matchedDoctor.availableSlots
+            : [...SLOTS],
+          availableDays: Array.isArray(matchedDoctor.availableDays)
+            ? matchedDoctor.availableDays
+            : [...DEFAULT_DAYS],
+          blockedDates: Array.isArray(matchedDoctor.blockedDates)
+            ? matchedDoctor.blockedDates
+            : [],
+        };
+      }
+    }
+
+    return res.status(200).json({
+      success: true,
+      data: {
+        id: user._id,
+        name: user.name,
+        email: user.email,
+        phone: user.phone,
+        role: user.role,
+        createdAt: user.createdAt,
+        ...(doctorProfile ? { doctorProfile } : {}),
+      },
+    });
+  } catch (err) {
+    return next(err);
+  }
+};
+
+/**
+ * PATCH /api/v1/auth/password
+ * Allows the authenticated user to change their password after verifying the current password.
+ */
+exports.changePassword = async (req, res, next) => {
+  try {
+    const { currentPassword, newPassword } = req.body || {};
+
+    if (
+      !currentPassword ||
+      !newPassword ||
+      typeof currentPassword !== 'string' ||
+      typeof newPassword !== 'string' ||
+      newPassword.trim().length < 6
+    ) {
+      return res.status(400).json({
+        success: false,
+        message: 'Current password and a new password (at least 6 characters) are required',
+      });
+    }
+
+    const user = await User.findById(req.user.id).select('+password');
+    if (!user) {
+      return res.status(404).json({
+        success: false,
+        message: 'User not found',
+      });
+    }
+
+    const matches = await bcrypt.compare(currentPassword, user.password);
+    if (!matches) {
+      return res.status(400).json({
+        success: false,
+        message: 'Current password is incorrect',
+      });
+    }
+
+    user.password = await bcrypt.hash(newPassword, 10);
+    await user.save();
+
+    return res.status(200).json({
+      success: true,
+      message: 'Password updated successfully',
     });
   } catch (err) {
     return next(err);

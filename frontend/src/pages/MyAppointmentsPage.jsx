@@ -3,7 +3,8 @@ import { useNavigate } from 'react-router-dom';
 import { api } from '../api/client';
 import { useAuth } from '../context/AuthContext';
 import AppointmentCard from '../components/AppointmentCard';
-import { ALL_STATUSES, VISIT_TYPES } from '../utils/constants';
+import { ALL_STATUSES, SLOTS, VISIT_TYPES } from '../utils/constants';
+import { getTodayUTCInput } from '../utils/formatDate';
 import './MyAppointmentsPage.css';
 
 export default function MyAppointmentsPage() {
@@ -17,6 +18,13 @@ export default function MyAppointmentsPage() {
 
   const [statusFilter, setStatusFilter] = useState('All');
   const [typeFilter, setTypeFilter] = useState('All');
+  const [timeScope, setTimeScope] = useState('All');
+  const [searchQuery, setSearchQuery] = useState('');
+
+  const [rescheduleTarget, setRescheduleTarget] = useState(null);
+  const [rescheduleDate, setRescheduleDate] = useState(getTodayUTCInput);
+  const [rescheduleSlot, setRescheduleSlot] = useState(SLOTS[0]);
+  const [rescheduling, setRescheduling] = useState(false);
 
   const fetchMyAppointments = useCallback(async () => {
     try {
@@ -56,12 +64,74 @@ export default function MyAppointmentsPage() {
     };
   }, [fetchMyAppointments]);
 
-  // Client-side filter — combines status and visit type without any extra API request
-  const visible = appointments.filter(
-    (a) =>
+  // Client-side filter — combines status, visit type, date scope, and search without any extra API request
+  const todayUtc = getTodayUTCInput();
+  const query = searchQuery.trim().toLowerCase();
+  const visible = appointments.filter((a) => {
+    const apptDate = String(a.date || '').slice(0, 10);
+    const matchesScope =
+      timeScope === 'All' ||
+      (timeScope === 'Upcoming' && apptDate >= todayUtc && a.status !== 'completed' && a.status !== 'cancelled') ||
+      (timeScope === 'Past' && (apptDate < todayUtc || a.status === 'completed' || a.status === 'cancelled'));
+
+    return (
+      matchesScope &&
       (statusFilter === 'All' || a.status === statusFilter) &&
-      (typeFilter === 'All' || a.visitType === typeFilter)
-  );
+      (typeFilter === 'All' || a.visitType === typeFilter) &&
+      (!query ||
+        String(a.appointmentNo || '').toLowerCase().includes(query) ||
+        String(a.doctorId?.name || '').toLowerCase().includes(query))
+    );
+  });
+
+  const openReschedule = (appointmentNo) => {
+    const target = appointments.find((a) => a.appointmentNo === appointmentNo);
+    if (!target) return;
+    setActionError('');
+    setRescheduleTarget(target);
+    setRescheduleDate(String(target.date || '').slice(0, 10) || getTodayUTCInput());
+    setRescheduleSlot(target.timeSlot || SLOTS[0]);
+  };
+
+  const handleRescheduleSubmit = async (e) => {
+    e.preventDefault();
+    if (!rescheduleTarget) return;
+    setActionError('');
+    setRescheduling(true);
+
+    try {
+      const res = await api(`/appointments/${rescheduleTarget._id}/reschedule`, {
+        method: 'PATCH',
+        token,
+        body: JSON.stringify({ date: rescheduleDate, timeSlot: rescheduleSlot }),
+      });
+
+      if (res.status === 401) {
+        logout();
+        navigate('/');
+        return;
+      }
+
+      const body = await res.json().catch(() => ({}));
+      if (!res.ok) {
+        setActionError(body.message || 'Unable to reschedule appointment.');
+        if (res.status === 400 || res.status === 404) {
+          fetchMyAppointments();
+        }
+        return;
+      }
+
+      const updated = body.data;
+      setAppointments((prev) =>
+        prev.map((a) => (a._id === updated._id ? updated : a))
+      );
+      setRescheduleTarget(null);
+    } catch {
+      setActionError('Network error while rescheduling appointment.');
+    } finally {
+      setRescheduling(false);
+    }
+  };
 
   // Cancels an appointment and replaces only that entry in state from the server response
   const handleCancel = async (appointmentNo) => {
@@ -107,6 +177,15 @@ export default function MyAppointmentsPage() {
 
       <section className="filter-bar" aria-label="Filter appointments">
         <div className="filter-controls">
+          <input
+            type="search"
+            className="input-control filter-select"
+            aria-label="Search appointments"
+            placeholder="Search MS... or doctor"
+            value={searchQuery}
+            onChange={(e) => setSearchQuery(e.target.value)}
+          />
+
           <select
             className="select-control filter-select"
             aria-label="Filter by status"
@@ -134,12 +213,65 @@ export default function MyAppointmentsPage() {
               </option>
             ))}
           </select>
+
+          <select
+            className="select-control filter-select"
+            aria-label="Filter by timeframe"
+            value={timeScope}
+            onChange={(e) => setTimeScope(e.target.value)}
+          >
+            <option value="All">All dates</option>
+            <option value="Upcoming">Upcoming</option>
+            <option value="Past">Past &amp; closed</option>
+          </select>
         </div>
 
         <span className="filter-count">
           {visible.length} {visible.length === 1 ? 'appointment' : 'appointments'}
         </span>
       </section>
+
+      {rescheduleTarget && (
+        <section className="card reschedule-card" aria-label="Reschedule appointment">
+          <h2 className="card-title">
+            Reschedule {rescheduleTarget.appointmentNo} ({rescheduleTarget.doctorId?.name || 'Doctor'})
+          </h2>
+          <form className="filter-controls" onSubmit={handleRescheduleSubmit}>
+            <input
+              type="date"
+              className="input-control filter-select"
+              aria-label="New appointment date"
+              min={getTodayUTCInput()}
+              value={rescheduleDate}
+              onChange={(e) => setRescheduleDate(e.target.value)}
+              required
+            />
+            <select
+              className="select-control filter-select"
+              aria-label="New time slot"
+              value={rescheduleSlot}
+              onChange={(e) => setRescheduleSlot(e.target.value)}
+            >
+              {SLOTS.map((slot) => (
+                <option key={slot} value={slot}>
+                  {slot}
+                </option>
+              ))}
+            </select>
+            <button type="submit" className="btn-primary" disabled={rescheduling}>
+              {rescheduling ? 'Saving…' : 'Save new slot'}
+            </button>
+            <button
+              type="button"
+              className="btn-secondary"
+              onClick={() => setRescheduleTarget(null)}
+              disabled={rescheduling}
+            >
+              Close
+            </button>
+          </form>
+        </section>
+      )}
 
       {actionError && (
         <p className="appointments-error" role="alert">
@@ -180,6 +312,7 @@ export default function MyAppointmentsPage() {
               status={appt.status}
               fee={appt.fee}
               onCancel={handleCancel}
+              onReschedule={openReschedule}
             />
           ))}
         </div>

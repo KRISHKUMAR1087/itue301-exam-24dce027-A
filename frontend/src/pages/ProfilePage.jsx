@@ -7,13 +7,29 @@ import { formatDateUTC, getInitials } from '../utils/formatDate';
 import './ProfilePage.css';
 
 export default function ProfilePage() {
-  const { user, token, role, logout } = useAuth();
+  const { user, token, role, updateUser, logout } = useAuth();
   const navigate = useNavigate();
 
   const [profile, setProfile] = useState(null);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState('');
   const [toggling, setToggling] = useState(false);
+
+  const [editing, setEditing] = useState(false);
+  const [editName, setEditName] = useState('');
+  const [editPhone, setEditPhone] = useState('');
+  const [savingProfile, setSavingProfile] = useState(false);
+  const [profileNotice, setProfileNotice] = useState(null);
+
+  const [currentPassword, setCurrentPassword] = useState('');
+  const [newPassword, setNewPassword] = useState('');
+  const [savingPassword, setSavingPassword] = useState(false);
+  const [passwordNotice, setPasswordNotice] = useState(null);
+
+  const [editingDoctorMeta, setEditingDoctorMeta] = useState(false);
+  const [editSpecialization, setEditSpecialization] = useState('');
+  const [editExperience, setEditExperience] = useState('5');
+  const [savingDoctorMeta, setSavingDoctorMeta] = useState(false);
 
   useEffect(() => {
     let active = true;
@@ -32,6 +48,10 @@ export default function ProfilePage() {
         const body = await res.json();
         if (active) {
           setProfile(body.data);
+          setEditName(body.data?.name || '');
+          setEditPhone(body.data?.phone || '');
+          setEditSpecialization(body.data?.doctorProfile?.specialization || '');
+          setEditExperience(String(body.data?.doctorProfile?.experience ?? 5));
         }
       } catch {
         if (active) {
@@ -82,6 +102,144 @@ export default function ProfilePage() {
       setError('Network error while updating availability.');
     } finally {
       setToggling(false);
+    }
+  };
+
+  const handleSaveProfile = async (e) => {
+    e.preventDefault();
+    setSavingProfile(true);
+    setProfileNotice(null);
+
+    try {
+      const res = await api('/auth/me', {
+        method: 'PATCH',
+        token,
+        body: JSON.stringify({ name: editName, phone: editPhone }),
+      });
+
+      if (res.status === 401) {
+        logout();
+        navigate('/');
+        return;
+      }
+
+      const body = await res.json().catch(() => ({}));
+      if (!res.ok) {
+        const msg =
+          Array.isArray(body.errors) && body.errors.length > 0
+            ? body.errors.join(' · ')
+            : body.message;
+        setProfileNotice({
+          type: 'error',
+          text: msg || 'Could not update your details.',
+        });
+        return;
+      }
+
+      setProfile(body.data);
+      updateUser({
+        id: body.data.id,
+        name: body.data.name,
+        email: body.data.email,
+        phone: body.data.phone,
+        role: body.data.role,
+      });
+      setEditing(false);
+      setProfileNotice({
+        type: 'success',
+        text: 'Profile details updated.',
+      });
+    } catch {
+      setProfileNotice({
+        type: 'error',
+        text: 'Network error while updating your details.',
+      });
+    } finally {
+      setSavingProfile(false);
+    }
+  };
+
+  const handleChangePassword = async (e) => {
+    e.preventDefault();
+    setSavingPassword(true);
+    setPasswordNotice(null);
+
+    try {
+      const res = await api('/auth/password', {
+        method: 'PATCH',
+        token,
+        body: JSON.stringify({ currentPassword, newPassword }),
+      });
+
+      if (res.status === 401) {
+        logout();
+        navigate('/');
+        return;
+      }
+
+      const body = await res.json().catch(() => ({}));
+      if (!res.ok) {
+        setPasswordNotice({
+          type: 'error',
+          text: body.message || 'Could not update password.',
+        });
+        return;
+      }
+
+      setCurrentPassword('');
+      setNewPassword('');
+      setPasswordNotice({
+        type: 'success',
+        text: body.message || 'Password updated successfully.',
+      });
+    } catch {
+      setPasswordNotice({
+        type: 'error',
+        text: 'Network error while updating password.',
+      });
+    } finally {
+      setSavingPassword(false);
+    }
+  };
+
+  const handleSaveDoctorMeta = async (e) => {
+    e.preventDefault();
+    const doctorId = profile?.doctorProfile?._id;
+    if (!doctorId) return;
+
+    setSavingDoctorMeta(true);
+    setError('');
+    try {
+      const res = await api(`/doctors/${doctorId}`, {
+        method: 'PATCH',
+        token,
+        body: JSON.stringify({
+          specialization: editSpecialization,
+          experience: Number(editExperience),
+        }),
+      });
+
+      if (res.status === 401) {
+        logout();
+        navigate('/');
+        return;
+      }
+
+      const body = await res.json().catch(() => ({}));
+      if (!res.ok) {
+        setError(body.message || 'Could not update doctor details.');
+        return;
+      }
+
+      setProfile((prev) => ({
+        ...prev,
+        doctorProfile: body.data,
+      }));
+      setEditingDoctorMeta(false);
+    } catch {
+      setError('Network error while updating doctor details.');
+    } finally {
+      setSavingDoctorMeta(false);
     }
   };
 
@@ -139,6 +297,119 @@ export default function ProfilePage() {
                 </span>
               </div>
             </div>
+
+            {profileNotice && (
+              <p
+                className={`profile-status-msg ${profileNotice.type === 'error' ? 'error' : ''}`}
+                role={profileNotice.type === 'error' ? 'alert' : 'status'}
+              >
+                {profileNotice.text}
+              </p>
+            )}
+
+            {!editing ? (
+              <div className="profile-actions">
+                <button
+                  type="button"
+                  className="btn-secondary"
+                  onClick={() => {
+                    setEditName(displayName);
+                    setEditPhone(profile?.phone || user?.phone || '');
+                    setProfileNotice(null);
+                    setEditing(true);
+                  }}
+                >
+                  Edit details
+                </button>
+              </div>
+            ) : (
+              <form className="profile-edit-form" onSubmit={handleSaveProfile}>
+                <div className="field-group">
+                  <label className="field-label" htmlFor="profile-edit-name">
+                    Full name
+                  </label>
+                  <input
+                    id="profile-edit-name"
+                    type="text"
+                    className="input-control"
+                    value={editName}
+                    onChange={(e) => setEditName(e.target.value)}
+                    required
+                  />
+                </div>
+                <div className="field-group">
+                  <label className="field-label" htmlFor="profile-edit-phone">
+                    Phone number (10 digits)
+                  </label>
+                  <input
+                    id="profile-edit-phone"
+                    type="tel"
+                    className="input-control"
+                    placeholder="9876543210"
+                    value={editPhone}
+                    onChange={(e) => setEditPhone(e.target.value)}
+                  />
+                </div>
+                <div className="profile-actions">
+                  <button type="submit" className="btn-primary" disabled={savingProfile}>
+                    {savingProfile ? 'Saving…' : 'Save changes'}
+                  </button>
+                  <button
+                    type="button"
+                    className="btn-secondary"
+                    onClick={() => setEditing(false)}
+                    disabled={savingProfile}
+                  >
+                    Cancel
+                  </button>
+                </div>
+              </form>
+            )}
+            <hr className="profile-divider" />
+
+            <h3 className="card-title">Security</h3>
+            <form className="profile-edit-form" onSubmit={handleChangePassword}>
+              <div className="field-group">
+                <label className="field-label" htmlFor="profile-curr-pw">
+                  Current password
+                </label>
+                <input
+                  id="profile-curr-pw"
+                  type="password"
+                  className="input-control"
+                  value={currentPassword}
+                  onChange={(e) => setCurrentPassword(e.target.value)}
+                  required
+                />
+              </div>
+              <div className="field-group">
+                <label className="field-label" htmlFor="profile-new-pw">
+                  New password (min 6 characters)
+                </label>
+                <input
+                  id="profile-new-pw"
+                  type="password"
+                  className="input-control"
+                  minLength={6}
+                  value={newPassword}
+                  onChange={(e) => setNewPassword(e.target.value)}
+                  required
+                />
+              </div>
+              {passwordNotice && (
+                <p
+                  className={`profile-status-msg ${passwordNotice.type === 'error' ? 'error' : ''}`}
+                  role={passwordNotice.type === 'error' ? 'alert' : 'status'}
+                >
+                  {passwordNotice.text}
+                </p>
+              )}
+              <div className="profile-actions">
+                <button type="submit" className="btn-secondary" disabled={savingPassword}>
+                  {savingPassword ? 'Updating…' : 'Update password'}
+                </button>
+              </div>
+            </form>
           </section>
 
           {role === 'doctor' ? (
@@ -150,6 +421,10 @@ export default function ProfilePage() {
                     <div className="profile-meta-row">
                       <span className="profile-label">Specialization</span>
                       <strong>{doctorInfo.specialization}</strong>
+                    </div>
+                    <div className="profile-meta-row">
+                      <span className="profile-label">Experience</span>
+                      <strong>{doctorInfo.experience ?? 5} years</strong>
                     </div>
                     <div className="profile-meta-row">
                       <span className="profile-label">In-person fee</span>
@@ -187,7 +462,58 @@ export default function ProfilePage() {
                     <Link to="/doctor" className="btn-secondary">
                       Open Doctor panel
                     </Link>
+                    <button
+                      type="button"
+                      className="btn-secondary"
+                      onClick={() => {
+                        setEditSpecialization(doctorInfo.specialization || '');
+                        setEditExperience(String(doctorInfo.experience ?? 5));
+                        setEditingDoctorMeta((prev) => !prev);
+                      }}
+                    >
+                      {editingDoctorMeta ? 'Close edit' : 'Edit clinical details'}
+                    </button>
                   </div>
+
+                  {editingDoctorMeta && (
+                    <form className="profile-edit-form" onSubmit={handleSaveDoctorMeta}>
+                      <div className="field-group">
+                        <label className="field-label" htmlFor="doctor-edit-spec">
+                          Specialization
+                        </label>
+                        <input
+                          id="doctor-edit-spec"
+                          type="text"
+                          className="input-control"
+                          value={editSpecialization}
+                          onChange={(e) => setEditSpecialization(e.target.value)}
+                          required
+                        />
+                      </div>
+                      <div className="field-group">
+                        <label className="field-label" htmlFor="doctor-edit-exp">
+                          Experience (years)
+                        </label>
+                        <input
+                          id="doctor-edit-exp"
+                          type="number"
+                          min={0}
+                          max={60}
+                          className="input-control"
+                          value={editExperience}
+                          onChange={(e) => setEditExperience(e.target.value)}
+                          required
+                        />
+                      </div>
+                      <button
+                        type="submit"
+                        className="btn-primary"
+                        disabled={savingDoctorMeta}
+                      >
+                        {savingDoctorMeta ? 'Saving…' : 'Save clinical details'}
+                      </button>
+                    </form>
+                  )}
                 </>
               ) : (
                 <>

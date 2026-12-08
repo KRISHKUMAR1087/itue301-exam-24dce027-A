@@ -1,0 +1,250 @@
+# MediSlot: Clinic Appointment Booking System
+
+ITUE301 · Open-Book Practical Examination · Set B · CSPIT, CHARUSAT
+
+**Student:** krishkumar darji · **Roll No:** 24dce027 · **Batch:** A
+**Repository:** `itue301-exam-24DCE027-A`
+**Final commit SHA:** `[paste after final commit]`
+
+MediSlot lets patients book and track clinic appointments, lets doctors move patients through the visit, and serves frequently read data quickly using caching and background (event-driven) processing.
+
+---
+
+## Tech Stack
+
+| Layer | Technology |
+|---|---|
+| Frontend | React (Vite), React Router, Context API |
+| Backend | Node.js, Express.js |
+| Database | MongoDB with Mongoose |
+| Auth | JWT (1h expiry), bcrypt |
+| Caching | node-cache (60s TTL) |
+| Async work | Custom Node.js `EventEmitter` |
+
+---
+
+## Project Structure
+
+```
+itue301-exam-[roll-number]-[batch]/
+├── README.md
+├── DESIGN.md
+├── backend/
+│   ├── server.js
+│   ├── app.js
+│   ├── .env.example
+│   ├── config/        models/        routes/        controllers/
+│   ├── middleware/    events/        listeners/     utils/     seed/
+└── frontend/
+    ├── .env
+    └── src/  (components/, pages/, context/, api/, utils/)
+```
+
+---
+
+## Prerequisites
+
+- Node.js 18 or later and npm
+- MongoDB Community Server running locally, **or** a MongoDB Atlas cluster
+- (Optional) MongoDB Compass, Postman or Thunder Client
+
+---
+
+## MongoDB Setup
+
+1. Start MongoDB locally (`mongod`), or create a free Atlas cluster and copy its connection string.
+2. The database `medislot` is created automatically on first write. No manual setup is needed.
+3. Put the connection string in `backend/.env` as `MONGO_URI` (see below).
+4. Seed the database (3 doctors, one with `isAvailable: false`, plus a doctor login account and a sample patient):
+   ```bash
+   cd backend
+   node seed/seed.js
+   ```
+5. Verify in Compass: collections `users`, `doctors`, `appointments`, and the two compound indexes on `appointments`:
+   - `{ doctorId: 1, date: 1, timeSlot: 1 }`
+   - `{ patientId: 1, date: -1 }`
+
+---
+
+## Environment Variables
+
+Copy `backend/.env.example` to `backend/.env` and fill in values. **Never commit the real `.env`.**
+
+```env
+PORT=5000
+MONGO_URI=mongodb://127.0.0.1:27017/medislot
+JWT_SECRET=replace_with_a_long_random_string
+```
+
+Frontend (`frontend/.env`):
+
+```env
+VITE_API_URL=http://localhost:5000/api/v1
+```
+
+---
+
+## Running the Backend
+
+```bash
+cd backend
+npm install
+cp .env.example .env      # then edit values
+node seed/seed.js         # first time only
+npm start                 # same as: node server.js
+```
+
+The API runs at `http://localhost:5000/api/v1`.
+
+## Running the Frontend
+
+```bash
+cd frontend
+npm install
+npm run dev               # http://localhost:5173
+```
+
+Production build (used for the Task 2 evidence):
+
+```bash
+npm run build
+```
+
+---
+
+## Test Accounts (from seed script)
+
+| Role | Email | Password |
+|---|---|---|
+| Patient | `[patient@example.com]` | `[password]` |
+| Doctor | `[doctor@example.com]` | `[password]` |
+
+Doctor accounts are created only through the seed script or directly in MongoDB. The register endpoint always assigns role `patient`.
+
+---
+
+## API Reference (`/api/v1`)
+
+| Method | Endpoint | Access | Purpose |
+|---|---|---|---|
+| POST | `/auth/register` | Public | Register a patient (bcrypt hash, role always `patient`) |
+| POST | `/auth/login` | Public | Verify password, issue JWT `{ id, role }` (1h) |
+| GET | `/doctors` | Public | List doctors with fees (cached 60s, `X-Cache` header) |
+| PATCH | `/doctors/:id` | Doctor | Toggle `isAvailable` and invalidate cache |
+| POST | `/appointments` | Patient | Book an appointment |
+| GET | `/appointments/my` | Patient | List the logged-in patient's appointments |
+| PATCH | `/appointments/:id/cancel` | Owner only | Cancel own appointment (403 if not owner) |
+| PATCH | `/appointments/:id/status` | Doctor | Move to next status (forward only) |
+
+**Business rules**
+
+- Fee = doctor's `consultationFee`, or 80% of it (rounded) for a `video` visit. Computed on the server; any client-sent fee is ignored.
+- Allowed slots: `09:00, 09:30, 10:00, 10:30, 11:00, 11:30, 12:00, 12:30`.
+- Same doctor + date + slot with a non-cancelled appointment → **409**.
+- Cancel is allowed only when status is `booked`. A cancelled slot can be rebooked.
+- Status order: `booked → checked-in → in-consultation → completed`. Backward or skipped moves → **400**.
+
+**Middleware** (each in `backend/middleware/`): `requestLogger` (global), `authGuard`, `authorize(...roles)`, `validateAppointment`, plus a 404 handler and a global error handler (JSON only, no stack traces).
+
+A Postman collection is included at `[backend/postman/MediSlot.postman_collection.json]`.
+
+---
+
+## Task 2: Performance Evidence (Lazy Loading)
+
+Main JS bundle size from `npm run build`, before and after lazy-loading `DoctorPanel` with `React.lazy` + `Suspense`:
+
+| Build | Main JS bundle (kB) | Gzip (kB) | Separate chunk |
+|---|---|---|---|
+| Before lazy loading | `[__]` | `[__]` | None |
+| After lazy loading | `[__]` | `[__]` | `DoctorPanel-[hash].js` (`[__]` kB) |
+
+**Screenshots**
+
+- Build output showing the separate DoctorPanel chunk: `[docs/build-output.png]`
+- DevTools Network tab on Slow 3G: chunk downloads only when `/doctor` is opened: `[docs/network-slow3g.png]`
+
+**Observation:** `[One or two lines: the main bundle shrank by X kB because the doctor-only code is fetched on demand.]`
+
+---
+
+## Task 3: Richardson Maturity Model
+
+**Level 2.** The API models resources as URLs (`/doctors`, `/appointments`) and uses the correct HTTP verbs and status codes (200, 201, 400, 401, 403, 404, 409, 500) instead of a single RPC-style endpoint.
+It does not reach Level 3 because responses contain no hypermedia links (HATEOAS) that tell clients which actions are available next.
+
+---
+
+## Task 5: Caching and Event-Driven Processing
+
+### (b) Cache response times: `GET /api/v1/doctors`
+
+Measured in Postman. `MISS` is served from MongoDB and `HIT` from node-cache (`X-Cache` header).
+
+| Run | MISS (ms) | HIT (ms) |
+|---|---|---|
+| 1 | `[__]` | `[__]` |
+| 2 | `[__]` | `[__]` |
+| 3 | `[__]` | `[__]` |
+| **Average** | `[__]` | `[__]` |
+
+**Interpretation:** `[One sentence: HIT responses skip the database round trip and were about N× faster than MISS responses.]`
+
+Cache invalidation: `PATCH /doctors/:id` calls `cache.del('doctors:all')`, so the next GET returns `MISS` with updated availability.
+
+### (c) Event-driven reminder: console evidence
+
+`POST /appointments` emits `appointment-booked` after saving and responds immediately. `listeners/reminderListener.js` simulates a 2-second SMS in the background.
+
+```
+[REMINDER] start MS[...] at [timestamp]
+[POST] [/api/v1/appointments] [201] [__ms]
+[REMINDER] done MS[...] at [timestamp]
+```
+
+The `requestLogger` line (201 with response time) appears **before** `[REMINDER] done`, proving the API does not wait for the reminder. Screenshot: `[docs/reminder-log.png]`
+
+### (d) Scaling analysis (3 instances behind a load balancer)
+
+`[Replace with your own words, 3–5 lines. Suggested content:]`
+
+With three instances, each process has its own memory. **node-cache** becomes per-instance, so a doctor's availability update clears only one instance's cache and the others serve stale data for up to 60 seconds. Replace it with a shared cache such as **Redis**. The **in-process EventEmitter** only reaches listeners in its own process, so reminders are lost if that instance crashes and cannot be retried. Replace it with a durable queue such as **BullMQ/Redis or RabbitMQ**. The **slot-clash check** is a read-then-write race: two instances can both see the slot as free and both insert, so add a **unique partial index** on `{ doctorId, date, timeSlot }` (active statuses only) and map the duplicate-key error to 409. All three changes move state out of the process, which is what **stateless service design** requires: any instance can serve any request and instances can be added or removed freely.
+
+---
+
+## Error Handling (Task 4)
+
+Database errors are mapped to clean JSON, never raw Mongoose output:
+
+| Error | Response |
+|---|---|
+| `ValidationError` | 400 with list of messages |
+| Duplicate key (code 11000, e.g. email) | 409 |
+| `CastError` (invalid ObjectId) | 400 |
+
+Example (duplicate email on register): `[docs/duplicate-email-409.png]`
+
+---
+
+## Routes (Frontend)
+
+| Route | Component | Access |
+|---|---|---|
+| `/` | `LoginPage` | Public |
+| `/book` | `BookAppointmentPage` | Protected (token) |
+| `/my-appointments` | `MyAppointmentsPage` | Protected (token) |
+| `/doctor` | `DoctorPanel` (lazy-loaded) | Role `doctor` only |
+
+---
+
+## AI Tool Disclosure
+
+`[State which AI tools, if any, were used and for what. I can explain every part of this code in the viva.]`
+
+---
+
+## Submission
+
+- Public GitHub repository link and final commit SHA
+- PDF report (named as specified for Set B)
+- Submitted via the faculty Google Form before the window closes

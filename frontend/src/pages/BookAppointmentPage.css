@@ -1,0 +1,140 @@
+.book-grid {
+  display: grid;
+  grid-template-columns: 1.5fr 1fr;
+  gap: 20px;
+  align-items: start;
+}
+
+.slot-grid {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 10px;
+}
+
+.slot-pill {
+  height: 40px;
+  border-radius: 999px;
+  border: 1px solid var(--border);
+  background-color: var(--surface);
+  color: var(--text);
+  font-size: 13px;
+  font-weight: 600;
+  cursor: pointer;
+  transition: background-color 150ms ease, color 150ms ease, border-color 150ms ease;
+}
+
+.slot-pill:hover {
+  border-color: var(--navy);
+}
+
+.slot-pill.selected {
+  background-color: var(--navy);
+  color: var(--surface);
+  border-color: var(--navy);
+}
+
+.visit-segmented {
+  display: inline-grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 4px;
+  padding: 4px;
+  border-radius: 999px;
+  background-color: var(--bg);
+  width: 100%;
+  max-width: 280px;
+}
+
+.visit-segment-btn {
+  height: 36px;
+  border-radius: 999px;
+  border: none;
+  background: transparent;
+  color: var(--muted);
+  font-size: 14px;
+  font-weight: 600;
+  cursor: pointer;
+  transition: background-color 150ms ease, color 150ms ease;
+}
+
+.visit-segment-btn.active {
+  background-color: var(--navy);
+  color: var(--surface);
+}
+
+.book-submit-btn {
+  width: 100%;
+  margin-top: 8px;
+}
+
+.fee-card {
+  background: linear-gradient(135deg, var(--sky-1), var(--sky-2));
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+
+.fee-card-title {
+  margin: 0;
+  font-size: 20px;
+  font-weight: 600;
+  color: var(--navy);
+}
+
+.fee-amount {
+  margin: 4px 0 0;
+  font-size: 36px;
+  font-weight: 700;
+  line-height: 1.1;
+  letter-spacing: -0.02em;
+  color: var(--navy);
+}
+
+.fee-note {
+  margin: 0;
+  font-size: 13px;
+  color: var(--navy);
+  opacity: 0.78;
+}
+
+.fee-summary-line {
+  margin: 0;
+  font-size: 14px;
+  color: var(--navy);
+}
+
+.booking-result {
+  margin-top: 8px;
+  padding: 14px 16px;
+  border-radius: 14px;
+  background-color: var(--surface);
+  font-size: 14px;
+  font-weight: 600;
+}
+
+.booking-result.success {
+  color: var(--navy);
+}
+
+.booking-result.error {
+  color: var(--danger);
+}
+
+.doctors-status-msg {
+  margin: 0 0 14px;
+  font-size: 13px;
+  color: var(--muted);
+}
+
+.doctors-status-msg.error {
+  color: var(--danger);
+}
+
+@media (max-width: 900px) {
+  .book-grid {
+    grid-template-columns: 1fr;
+  }
+
+  .slot-grid {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}

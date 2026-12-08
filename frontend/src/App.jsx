@@ -1,0 +1,87 @@
+import { Suspense, lazy } from 'react';
+import { BrowserRouter, Navigate, Route, Routes } from 'react-router-dom';
+import { AuthProvider, useAuth } from './context/AuthContext';
+import NavBar from './components/NavBar';
+import ProtectedRoute from './components/ProtectedRoute';
+import LoginPage from './pages/LoginPage';
+import BookAppointmentPage from './pages/BookAppointmentPage';
+import MyAppointmentsPage from './pages/MyAppointmentsPage';
+
+// DoctorPanel is imported ONLY via React.lazy so Vite splits it into a separate on-demand chunk
+const DoctorPanel = lazy(() => import('./pages/DoctorPanel'));
+
+function DoctorRouteGuard() {
+  const { role } = useAuth();
+
+  if (role !== 'doctor') {
+    return <Navigate to="/my-appointments" replace />;
+  }
+
+  return (
+    <Suspense
+      fallback={
+        <div className="suspense-card">
+          <p>Loading doctor tools…</p>
+        </div>
+      }
+    >
+      <DoctorPanel />
+    </Suspense>
+  );
+}
+
+function AppRoutes() {
+  const { token, role } = useAuth();
+
+  return (
+    <div className="app-shell">
+      {token && <NavBar />}
+      <Routes>
+        <Route path="/" element={<LoginPage />} />
+        <Route
+          path="/book"
+          element={
+            <ProtectedRoute>
+              <BookAppointmentPage />
+            </ProtectedRoute>
+          }
+        />
+        <Route
+          path="/my-appointments"
+          element={
+            <ProtectedRoute>
+              <MyAppointmentsPage />
+            </ProtectedRoute>
+          }
+        />
+        <Route
+          path="/doctor"
+          element={
+            <ProtectedRoute>
+              <DoctorRouteGuard />
+            </ProtectedRoute>
+          }
+        />
+        <Route
+          path="*"
+          element={
+            <Navigate
+              to={token ? (role === 'doctor' ? '/doctor' : '/book') : '/'}
+              replace
+            />
+          }
+        />
+      </Routes>
+    </div>
+  );
+}
+
+export default function App() {
+  return (
+    <AuthProvider>
+      <BrowserRouter>
+        <AppRoutes />
+      </BrowserRouter>
+    </AuthProvider>
+  );
+}

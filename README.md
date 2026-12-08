@@ -26,17 +26,21 @@ MediSlot lets patients book and track clinic appointments, lets doctors move pat
 ## Project Structure
 
 ```
-itue301-exam-[roll-number]-[batch]/
+itue301-exam-24DCE027-A/
 ├── README.md
 ├── DESIGN.md
+├── .gitignore
 ├── backend/
 │   ├── server.js
 │   ├── app.js
+│   ├── package.json
 │   ├── .env.example
 │   ├── config/        models/        routes/        controllers/
 │   ├── middleware/    events/        listeners/     utils/     seed/
+│   └── postman/MediSlot.postman_collection.json
 └── frontend/
-    ├── .env
+    ├── .env.example
+    ├── index.html
     └── src/  (components/, pages/, context/, api/, utils/)
 ```
 
@@ -68,7 +72,9 @@ itue301-exam-[roll-number]-[batch]/
 
 ## Environment Variables
 
-Copy `backend/.env.example` to `backend/.env` and fill in values. **Never commit the real `.env`.**
+Copy `backend/.env.example` to `backend/.env` and `frontend/.env.example` to `frontend/.env`, then fill in values. **Never commit the real `.env` files.**
+
+`backend/.env`:
 
 ```env
 PORT=5000
@@ -76,7 +82,7 @@ MONGO_URI=mongodb://127.0.0.1:27017/medislot
 JWT_SECRET=replace_with_a_long_random_string
 ```
 
-Frontend (`frontend/.env`):
+`frontend/.env`:
 
 ```env
 VITE_API_URL=http://localhost:5000/api/v1
@@ -89,7 +95,7 @@ VITE_API_URL=http://localhost:5000/api/v1
 ```bash
 cd backend
 npm install
-cp .env.example .env      # then edit values
+cp .env.example .env      # PowerShell: Copy-Item .env.example .env
 node seed/seed.js         # first time only
 npm start                 # same as: node server.js
 ```
@@ -101,6 +107,7 @@ The API runs at `http://localhost:5000/api/v1`.
 ```bash
 cd frontend
 npm install
+cp .env.example .env      # PowerShell: Copy-Item .env.example .env
 npm run dev               # http://localhost:5173
 ```
 
@@ -116,8 +123,8 @@ npm run build
 
 | Role | Email | Password |
 |---|---|---|
-| Patient | `[patient@example.com]` | `[password]` |
-| Doctor | `[doctor@example.com]` | `[password]` |
+| Patient | `patient@medislot.com` | `MediSlot@123` |
+| Doctor | `doctor@medislot.com` | `MediSlot@123` |
 
 Doctor accounts are created only through the seed script or directly in MongoDB. The register endpoint always assigns role `patient`.
 
@@ -144,9 +151,9 @@ Doctor accounts are created only through the seed script or directly in MongoDB.
 - Cancel is allowed only when status is `booked`. A cancelled slot can be rebooked.
 - Status order: `booked → checked-in → in-consultation → completed`. Backward or skipped moves → **400**.
 
-**Middleware** (each in `backend/middleware/`): `requestLogger` (global), `authGuard`, `authorize(...roles)`, `validateAppointment`, plus a 404 handler and a global error handler (JSON only, no stack traces).
+**Middleware** (each in `backend/middleware/`): `requestLogger` (global), `authGuard`, `authorize(...roles)`, `validateAppointment`, `notFound` (404 handler), and `errorHandler` (JSON only, no stack traces).
 
-A Postman collection is included at `[backend/postman/MediSlot.postman_collection.json]`.
+A Postman collection is included at [MediSlot.postman_collection.json](file:///c:/Users/ASUS/Documents/GitHub/itue301-exam-24dce027-A/backend/postman/MediSlot.postman_collection.json) (`backend/postman/MediSlot.postman_collection.json`).
 
 ---
 
@@ -170,7 +177,7 @@ Main JS bundle size from `npm run build`, before and after lazy-loading `DoctorP
 
 ## Task 3: Richardson Maturity Model
 
-**Level 2.** The API models resources as URLs (`/doctors`, `/appointments`) and uses the correct HTTP verbs and status codes (200, 201, 400, 401, 403, 404, 409, 500) instead of a single RPC-style endpoint.
+**Level 2.** The API models resources as URLs (`/doctors`, `/appointments`) and uses proper HTTP verbs and status codes (200, 201, 400, 401, 403, 404, 409, 500) instead of a single RPC-style endpoint.
 It does not reach Level 3 because responses contain no hypermedia links (HATEOAS) that tell clients which actions are available next.
 
 ---
@@ -206,9 +213,9 @@ The `requestLogger` line (201 with response time) appears **before** `[REMINDER]
 
 ### (d) Scaling analysis (3 instances behind a load balancer)
 
-`[Replace with your own words, 3–5 lines. Suggested content:]`
+`[Replace with your own words, 3–5 lines:]`
 
-With three instances, each process has its own memory. **node-cache** becomes per-instance, so a doctor's availability update clears only one instance's cache and the others serve stale data for up to 60 seconds. Replace it with a shared cache such as **Redis**. The **in-process EventEmitter** only reaches listeners in its own process, so reminders are lost if that instance crashes and cannot be retried. Replace it with a durable queue such as **BullMQ/Redis or RabbitMQ**. The **slot-clash check** is a read-then-write race: two instances can both see the slot as free and both insert, so add a **unique partial index** on `{ doctorId, date, timeSlot }` (active statuses only) and map the duplicate-key error to 409. All three changes move state out of the process, which is what **stateless service design** requires: any instance can serve any request and instances can be added or removed freely.
+With three instances behind a load balancer, each Node process has isolated memory. **node-cache** becomes per-instance, so `PATCH /doctors/:id` clears only one instance's cache while the others serve stale availability for up to 60 seconds — replace it with a shared **Redis** cache. The **in-process EventEmitter** only reaches listeners in the same process, so pending reminders are lost on crash and cannot be retried — replace it with a durable message queue (**BullMQ/Redis** or **RabbitMQ**). The **slot-clash check** is a read-then-write race where two instances can simultaneously read "free" and both insert — enforce a **unique partial index** on `{ doctorId, date, timeSlot }` (`partialFilterExpression` matching the four active statuses, since `$ne` is disallowed) and map duplicate-key errors to 409. All three changes externalize state, which is essential for **stateless service design** where any instance can serve any request and instances can scale horizontally.
 
 ---
 

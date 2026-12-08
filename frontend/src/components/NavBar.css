@@ -1,0 +1,101 @@
+.navbar {
+  background-color: var(--surface);
+  border-radius: 999px;
+  padding: 10px 14px 10px 20px;
+  box-shadow: var(--shadow-card);
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 16px;
+  margin-bottom: 28px;
+}
+
+.navbar-brand {
+  display: inline-flex;
+  align-items: center;
+  gap: 10px;
+}
+
+.brand-mark {
+  width: 34px;
+  height: 34px;
+  border-radius: 50%;
+  background-color: var(--navy);
+  color: var(--surface);
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  font-weight: 700;
+  font-size: 16px;
+  position: relative;
+}
+
+.brand-dot {
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  background-color: var(--lime);
+  display: inline-block;
+}
+
+.brand-name {
+  font-size: 17px;
+  font-weight: 700;
+  letter-spacing: -0.02em;
+  color: var(--navy);
+}
+
+.navbar-links {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  background-color: var(--bg);
+  padding: 4px;
+  border-radius: 999px;
+}
+
+.nav-pill {
+  padding: 8px 16px;
+  border-radius: 999px;
+  font-size: 14px;
+  font-weight: 500;
+  color: var(--muted);
+  transition: background-color 150ms ease, color 150ms ease;
+}
+
+.nav-pill:hover {
+  color: var(--navy);
+  background-color: var(--surface);
+}
+
+.nav-pill.active {
+  background-color: var(--navy);
+  color: var(--surface);
+  font-weight: 600;
+}
+
+.navbar-right {
+  display: inline-flex;
+  align-items: center;
+  gap: 10px;
+}
+
+.navbar-logout {
+  height: 38px;
+  padding: 0 16px;
+  font-size: 13px;
+}
+
+@media (max-width: 760px) {
+  .navbar {
+    border-radius: 20px;
+    flex-wrap: wrap;
+    padding: 12px 14px;
+  }
+
+  .navbar-links {
+    order: 3;
+    width: 100%;
+    justify-content: center;
+  }
+}

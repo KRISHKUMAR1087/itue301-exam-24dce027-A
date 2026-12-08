@@ -1,0 +1,64 @@
+.doctor-panel-grid {
+  display: grid;
+  grid-template-columns: 1.4fr 1fr;
+  gap: 20px;
+}
+
+.doctor-placeholder {
+  padding: 20px;
+  border-radius: 14px;
+  background-color: var(--bg);
+  color: var(--muted);
+  font-size: 14px;
+  margin-bottom: 18px;
+}
+
+.doctor-stage-list {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
+.doctor-stage-item {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 12px 14px;
+  border: 1px solid var(--border);
+  border-radius: 14px;
+  font-size: 14px;
+}
+
+.doctor-stage-name {
+  font-weight: 600;
+  color: var(--navy);
+  text-transform: capitalize;
+}
+
+.doctor-stage-desc {
+  font-size: 13px;
+  color: var(--muted);
+}
+
+.doctor-notes-card {
+  background: linear-gradient(135deg, var(--sky-1), var(--sky-2));
+}
+
+.doctor-notes-list {
+  margin: 0;
+  padding-left: 18px;
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  font-size: 14px;
+  color: var(--navy);
+}
+
+@media (max-width: 900px) {
+  .doctor-panel-grid {
+    grid-template-columns: 1fr;
+  }
+}

@@ -1,0 +1,121 @@
+.appointment-card {
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+}
+
+.appt-row-top {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+}
+
+.appt-doctor-info {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  min-width: 0;
+}
+
+.appt-doctor-text {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+}
+
+.appt-doctor-name {
+  font-size: 16px;
+  font-weight: 600;
+  color: var(--navy);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.appt-no {
+  font-size: 13px;
+  color: var(--muted);
+}
+
+.status-pill {
+  padding: 5px 12px;
+  border-radius: 999px;
+  font-size: 12px;
+  font-weight: 600;
+  text-transform: capitalize;
+  white-space: nowrap;
+}
+
+.appt-divider {
+  border: none;
+  border-top: 1px solid var(--border);
+  margin: 0;
+}
+
+.appt-row-schedule {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 12px;
+}
+
+.appt-meta-item {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+
+.appt-meta-caption {
+  font-size: 13px;
+  color: var(--muted);
+}
+
+.appt-meta-value {
+  font-size: 14px;
+  font-weight: 600;
+  color: var(--navy);
+}
+
+.appt-row-bottom {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  flex-wrap: wrap;
+}
+
+.appt-type-group {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.appt-visit-type {
+  font-size: 13px;
+  font-weight: 500;
+  color: var(--muted);
+  text-transform: capitalize;
+}
+
+.video-tag {
+  background-color: var(--lime);
+  color: var(--lime-text);
+  border-radius: 999px;
+  padding: 3px 9px;
+  font-size: 11px;
+  font-weight: 700;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+}
+
+.appt-actions {
+  display: inline-flex;
+  align-items: center;
+  gap: 12px;
+}
+
+.appt-fee {
+  font-size: 16px;
+  font-weight: 600;
+  color: var(--navy);
+}

@@ -68,7 +68,19 @@ exports.toggleAvailability = async (req, res, next) => {
       blockedDates,
       specialization,
       experience,
+      consultationFee,
     } = req.body || {};
+
+    if (consultationFee !== undefined) {
+      const feeNum = Number(consultationFee);
+      if (!Number.isFinite(feeNum) || feeNum < 100 || feeNum > 5000) {
+        return res.status(400).json({
+          success: false,
+          message: 'Consultation fee must be between ₹100 and ₹5000',
+        });
+      }
+      doctor.consultationFee = Math.round(feeNum);
+    }
 
     if (specialization !== undefined) {
       if (typeof specialization !== 'string' || !specialization.trim()) {
@@ -138,7 +150,8 @@ exports.toggleAvailability = async (req, res, next) => {
       availableDays === undefined &&
       blockedDates === undefined &&
       specialization === undefined &&
-      experience === undefined
+      experience === undefined &&
+      consultationFee === undefined
     ) {
       doctor.isAvailable = !doctor.isAvailable;
     }

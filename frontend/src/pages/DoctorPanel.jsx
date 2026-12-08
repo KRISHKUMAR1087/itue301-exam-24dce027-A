@@ -9,6 +9,7 @@ import {
   STATUS_FLOW,
   WEEK_DAYS,
 } from '../utils/constants';
+import { calculateFee } from '../utils/fee';
 import { formatDateUTC, getInitials, getTodayUTCInput } from '../utils/formatDate';
 import './DoctorPanel.css';
 
@@ -45,25 +46,6 @@ const CLINICAL_CHECKLIST = [
   },
 ];
 
-function getStatusWindowInfo(apptDateValue, timeSlot) {
-  const [hh, mm] = String(timeSlot || '00:00').split(':').map(Number);
-  const start = hh * 60 + mm - 15;
-  const end = hh * 60 + mm + 45;
-  const fmt = (mins) => {
-    const clamped = Math.max(0, Math.min(24 * 60 - 1, mins));
-    return `${String(Math.floor(clamped / 60)).padStart(2, '0')}:${String(clamped % 60).padStart(2, '0')}`;
-  };
-  const now = new Date();
-  const todayLocal = `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, '0')}-${String(now.getDate()).padStart(2, '0')}`;
-  const apptDay = new Date(apptDateValue).toISOString().slice(0, 10);
-  const nowMins = now.getHours() * 60 + now.getMinutes();
-  const allowedNow = apptDay === todayLocal && nowMins >= start && nowMins <= end;
-  return {
-    label: `${fmt(start)}–${fmt(end)}`,
-    allowedNow,
-  };
-}
-
 export default function DoctorPanel() {
   const { user, token, logout } = useAuth();
   const navigate = useNavigate();
@@ -84,6 +66,7 @@ export default function DoctorPanel() {
   const [selectedDays, setSelectedDays] = useState(DEFAULT_AVAILABLE_DAYS);
   const [blockedDates, setBlockedDates] = useState([]);
   const [blockDateInput, setBlockDateInput] = useState(getTodayUTCInput);
+  const [feeInput, setFeeInput] = useState('500');
   const [togglingAvailability, setTogglingAvailability] = useState(false);
   const [savingSlots, setSavingSlots] = useState(false);
   const [slotsNotice, setSlotsNotice] = useState(null);
@@ -129,6 +112,9 @@ export default function DoctorPanel() {
       }
       if (profileDoc && Array.isArray(profileDoc.blockedDates)) {
         setBlockedDates(profileDoc.blockedDates);
+      }
+      if (profileDoc && typeof profileDoc.consultationFee === 'number') {
+        setFeeInput(String(profileDoc.consultationFee));
       }
     } catch {
       // Keep appointments queue usable even if profile metadata fails to load
@@ -253,6 +239,14 @@ export default function DoctorPanel() {
 
   const handleSaveSlots = async () => {
     if (!doctorProfile?._id) return;
+    const parsedFee = Number(feeInput);
+    if (!Number.isFinite(parsedFee) || parsedFee < 100 || parsedFee > 5000) {
+      setSlotsNotice({
+        type: 'error',
+        text: 'Consultation fee must be between ₹100 and ₹5000.',
+      });
+      return;
+    }
     setSavingSlots(true);
     setSlotsNotice(null);
 
@@ -264,6 +258,7 @@ export default function DoctorPanel() {
           availableSlots: selectedSlots,
           availableDays: selectedDays,
           blockedDates,
+          consultationFee: Math.round(parsedFee),
         }),
       });
 
@@ -286,9 +281,12 @@ export default function DoctorPanel() {
       setSelectedSlots(body.data?.availableSlots || selectedSlots);
       setSelectedDays(body.data?.availableDays || selectedDays);
       setBlockedDates(body.data?.blockedDates || blockedDates);
+      if (typeof body.data?.consultationFee === 'number') {
+        setFeeInput(String(body.data.consultationFee));
+      }
       setSlotsNotice({
         type: 'success',
-        text: `Saved ${selectedDays.length} day${selectedDays.length === 1 ? '' : 's'} and ${selectedSlots.length} slot${selectedSlots.length === 1 ? '' : 's'}.`,
+        text: `Saved schedule (${selectedDays.length}d, ${selectedSlots.length} slots, ₹${body.data?.consultationFee ?? parsedFee}).`,
       });
     } catch {
       setSlotsNotice({
@@ -541,42 +539,28 @@ export default function DoctorPanel() {
                         <strong>₹{appt.fee}</strong>
                       </div>
 
-                      {actionLabel && (() => {
-                        const win = getStatusWindowInfo(appt.date, appt.timeSlot);
-                        return (
-                          <div className="doctor-advance-wrap">
-                            <span
-                              className="doctor-window-note"
-                              title="Status updates allowed 15 min before to 15 min after the slot"
-                            >
-                              Window {win.label}
-                            </span>
-                            {appt.status === 'booked' && (
-                              <button
-                                type="button"
-                                className="btn-danger-outline doctor-reject-btn"
-                                disabled={updatingId === appt._id}
-                                onClick={() => handleRejectAppointment(appt)}
-                              >
-                                Reject
-                              </button>
-                            )}
+                      {actionLabel && (
+                        <div className="doctor-advance-wrap">
+                          {appt.status === 'booked' && (
                             <button
                               type="button"
-                              className="btn-primary doctor-advance-btn"
-                              disabled={updatingId === appt._id || !win.allowedNow}
-                              title={
-                                win.allowedNow
-                                  ? actionLabel
-                                  : `Allowed only on appointment day between ${win.label}`
-                              }
-                              onClick={() => handleAdvanceStatus(appt)}
+                              className="btn-danger-outline doctor-reject-btn"
+                              disabled={updatingId === appt._id}
+                              onClick={() => handleRejectAppointment(appt)}
                             >
-                              {updatingId === appt._id ? 'Updating…' : actionLabel}
+                              Reject
                             </button>
-                          </div>
-                        );
-                      })()}
+                          )}
+                          <button
+                            type="button"
+                            className="btn-primary doctor-advance-btn"
+                            disabled={updatingId === appt._id}
+                            onClick={() => handleAdvanceStatus(appt)}
+                          >
+                            {updatingId === appt._id ? 'Updating…' : actionLabel}
+                          </button>
+                        </div>
+                      )}
                     </div>
                   </article>
                 );
@@ -676,6 +660,30 @@ export default function DoctorPanel() {
                   ))}
                 </div>
               )}
+
+              <div className="field-group">
+                <label className="field-label" htmlFor="doctor-fee-input">
+                  Consultation fee (₹100 – ₹5000)
+                </label>
+                <input
+                  id="doctor-fee-input"
+                  type="number"
+                  min={100}
+                  max={5000}
+                  className="input-control doctor-block-input"
+                  value={feeInput}
+                  onChange={(e) => {
+                    setFeeInput(e.target.value);
+                    setSlotsNotice(null);
+                  }}
+                />
+                <span className="doctor-slots-hint">
+                  Video visit fee (20% off): ₹
+                  {Number.isFinite(Number(feeInput)) && Number(feeInput) > 0
+                    ? calculateFee(Math.round(Number(feeInput)), 'video')
+                    : 0}
+                </span>
+              </div>
 
               {slotsNotice && (
                 <p

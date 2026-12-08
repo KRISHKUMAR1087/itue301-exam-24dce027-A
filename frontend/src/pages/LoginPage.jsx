@@ -7,10 +7,7 @@ import './LoginPage.css';
 export default function LoginPage() {
   const [searchParams] = useSearchParams();
   const initialRole = searchParams.get('role') === 'doctor' ? 'doctor' : 'patient';
-  const initialMode =
-    searchParams.get('mode') === 'signup' && initialRole !== 'doctor'
-      ? 'signup'
-      : 'signin';
+  const initialMode = searchParams.get('mode') === 'signup' ? 'signup' : 'signin';
 
   const [mode, setMode] = useState(initialMode); // 'signin' | 'signup'
   const [portalRole, setPortalRole] = useState(initialRole); // 'patient' | 'doctor'
@@ -18,6 +15,9 @@ export default function LoginPage() {
   const [name, setName] = useState('');
   const [email, setEmail] = useState('');
   const [phone, setPhone] = useState('');
+  const [specialization, setSpecialization] = useState('General Physician');
+  const [consultationFee, setConsultationFee] = useState('500');
+  const [experience, setExperience] = useState('5');
   const [password, setPassword] = useState('');
 
   const [error, setError] = useState('');
@@ -30,12 +30,13 @@ export default function LoginPage() {
   useEffect(() => {
     const paramRole = searchParams.get('role');
     const paramMode = searchParams.get('mode');
-    if (paramRole === 'doctor') {
-      setPortalRole('doctor');
+    if (paramRole === 'doctor' || paramRole === 'patient') {
+      setPortalRole(paramRole);
+    }
+    if (paramMode === 'signup' || paramMode === 'signin') {
+      setMode(paramMode);
+    } else if (paramRole === 'doctor') {
       setMode('signin');
-    } else if (paramMode === 'signup') {
-      setPortalRole('patient');
-      setMode('signup');
     }
   }, [searchParams]);
 
@@ -92,10 +93,24 @@ export default function LoginPage() {
     setSuccessMsg('');
     setSubmitting(true);
 
+    const isDoctorSignup = portalRole === 'doctor';
+    const endpoint = isDoctorSignup ? '/auth/register-doctor' : '/auth/register';
+    const requestPayload = isDoctorSignup
+      ? {
+          name,
+          email,
+          phone,
+          password,
+          specialization,
+          consultationFee: Number(consultationFee),
+          experience: Number(experience),
+        }
+      : { name, email, phone, password };
+
     try {
-      const res = await api('/auth/register', {
+      const res = await api(endpoint, {
         method: 'POST',
-        body: JSON.stringify({ name, email, phone, password }),
+        body: JSON.stringify(requestPayload),
       });
 
       const payload = await res.json().catch(() => ({}));
@@ -110,7 +125,11 @@ export default function LoginPage() {
 
       setPassword('');
       setMode('signin');
-      setSuccessMsg('Patient account created! Please sign in.');
+      setSuccessMsg(
+        isDoctorSignup
+          ? 'Doctor account created! Please sign in.'
+          : 'Patient account created! Please sign in.'
+      );
     } catch {
       setError('Unable to reach server. Please try again.');
     } finally {
@@ -152,7 +171,7 @@ export default function LoginPage() {
             <p className="login-subtitle">
               {mode === 'signin'
                 ? `Sign in to your ${portalRole === 'doctor' ? 'Doctor' : 'Patient'} portal`
-                : 'Create your MediSlot account'}
+                : `Create your ${portalRole === 'doctor' ? 'Doctor' : 'Patient'} account`}
             </p>
           </div>
 
@@ -203,114 +222,155 @@ export default function LoginPage() {
             </p>
           )}
 
-          {mode === 'signup' && portalRole === 'doctor' ? (
-            <div className="doctor-signup-notice">
-              <p>
-                Doctor accounts are provisioned directly by clinic administrators.
-                Please sign in with your doctor credentials or choose Patient to
-                register a new patient account.
-              </p>
-              <button
-                type="button"
-                className="btn-primary login-submit"
-                onClick={() => switchMode('signin')}
-              >
-                Go to Doctor Sign in
-              </button>
-            </div>
-          ) : (
-            <form onSubmit={mode === 'signin' ? handleSignIn : handleSignUp}>
-              {mode === 'signup' && (
-                <div className="field-group">
-                  <label className="field-label" htmlFor="signup-name">
-                    Full name
-                  </label>
-                  <input
-                    id="signup-name"
-                    type="text"
-                    className="input-control login-pill-input"
-                    placeholder="Enter your full name"
-                    value={name}
-                    onChange={(e) => setName(e.target.value)}
-                    required
-                  />
-                </div>
-              )}
-
+          <form onSubmit={mode === 'signin' ? handleSignIn : handleSignUp}>
+            {mode === 'signup' && (
               <div className="field-group">
-                <label className="field-label" htmlFor="auth-email">
-                  {mode === 'signin' ? 'Email or 10-digit mobile' : 'Email address'}
+                <label className="field-label" htmlFor="signup-name">
+                  Full name
                 </label>
                 <input
-                  id="auth-email"
-                  type={mode === 'signin' ? 'text' : 'email'}
+                  id="signup-name"
+                  type="text"
                   className="input-control login-pill-input"
                   placeholder={
-                    portalRole === 'doctor'
-                      ? 'doctor@medislot.com or mobile'
-                      : mode === 'signin'
-                        ? 'patient@medislot.com or 9876543210'
-                        : 'patient@medislot.com'
+                    portalRole === 'doctor' ? 'Dr. Meera Joshi' : 'Enter your full name'
                   }
-                  value={email}
-                  onChange={(e) => setEmail(e.target.value)}
+                  value={name}
+                  onChange={(e) => setName(e.target.value)}
                   required
                 />
               </div>
+            )}
 
-              {mode === 'signup' && (
+            <div className="field-group">
+              <label className="field-label" htmlFor="auth-email">
+                {mode === 'signin' ? 'Email or 10-digit mobile' : 'Email address'}
+              </label>
+              <input
+                id="auth-email"
+                type={mode === 'signin' ? 'text' : 'email'}
+                className="input-control login-pill-input"
+                placeholder={
+                  portalRole === 'doctor'
+                    ? mode === 'signin'
+                      ? 'doctor@medislot.com or mobile'
+                      : 'doctor.meera@medislot.com'
+                    : mode === 'signin'
+                      ? 'patient@medislot.com or 9876543210'
+                      : 'patient@medislot.com'
+                }
+                value={email}
+                onChange={(e) => setEmail(e.target.value)}
+                required
+              />
+            </div>
+
+            {mode === 'signup' && (
+              <div className="field-group">
+                <label className="field-label" htmlFor="signup-phone">
+                  Phone number (10 digits)
+                </label>
+                <input
+                  id="signup-phone"
+                  type="tel"
+                  className="input-control login-pill-input"
+                  placeholder="9876543210"
+                  value={phone}
+                  onChange={(e) => setPhone(e.target.value)}
+                  required
+                />
+              </div>
+            )}
+
+            {mode === 'signup' && portalRole === 'doctor' && (
+              <>
                 <div className="field-group">
-                  <label className="field-label" htmlFor="signup-phone">
-                    Phone number (10 digits)
+                  <label className="field-label" htmlFor="signup-specialization">
+                    Specialization
                   </label>
                   <input
-                    id="signup-phone"
-                    type="tel"
+                    id="signup-specialization"
+                    type="text"
                     className="input-control login-pill-input"
-                    placeholder="9876543210"
-                    value={phone}
-                    onChange={(e) => setPhone(e.target.value)}
+                    placeholder="e.g. General Physician, Cardiologist"
+                    value={specialization}
+                    onChange={(e) => setSpecialization(e.target.value)}
                     required
                   />
                 </div>
-              )}
 
-              <div className="field-group">
-                <label className="field-label" htmlFor="auth-password">
-                  Password
-                </label>
-                <input
-                  id="auth-password"
-                  type="password"
-                  className="input-control login-pill-input"
-                  placeholder="Enter your password"
-                  value={password}
-                  onChange={(e) => setPassword(e.target.value)}
-                  required
-                />
-              </div>
+                <div className="doctor-signup-row">
+                  <div className="field-group">
+                    <label className="field-label" htmlFor="signup-fee">
+                      Consultation fee (₹)
+                    </label>
+                    <input
+                      id="signup-fee"
+                      type="number"
+                      min="100"
+                      max="5000"
+                      className="input-control login-pill-input"
+                      value={consultationFee}
+                      onChange={(e) => setConsultationFee(e.target.value)}
+                      required
+                    />
+                  </div>
+                  <div className="field-group">
+                    <label className="field-label" htmlFor="signup-exp">
+                      Experience (yrs)
+                    </label>
+                    <input
+                      id="signup-exp"
+                      type="number"
+                      min="0"
+                      max="60"
+                      className="input-control login-pill-input"
+                      value={experience}
+                      onChange={(e) => setExperience(e.target.value)}
+                      required
+                    />
+                  </div>
+                </div>
+              </>
+            )}
 
-              {error && (
-                <p className="login-error" role="alert">
-                  {error}
-                </p>
-              )}
+            <div className="field-group">
+              <label className="field-label" htmlFor="auth-password">
+                Password
+              </label>
+              <input
+                id="auth-password"
+                type="password"
+                className="input-control login-pill-input"
+                placeholder="Enter your password"
+                value={password}
+                onChange={(e) => setPassword(e.target.value)}
+                required
+              />
+            </div>
 
-              <button
-                type="submit"
-                className="btn-primary login-submit"
-                disabled={submitting}
-              >
-                {submitting
-                  ? mode === 'signin'
-                    ? 'Signing in…'
-                    : 'Creating account…'
-                  : mode === 'signin'
-                    ? 'Sign in'
+            {error && (
+              <p className="login-error" role="alert">
+                {error}
+              </p>
+            )}
+
+            <button
+              type="submit"
+              className="btn-primary login-submit"
+              disabled={submitting}
+            >
+              {submitting
+                ? mode === 'signin'
+                  ? 'Signing in…'
+                  : 'Creating account…'
+                : mode === 'signin'
+                  ? 'Sign in'
+                  : portalRole === 'doctor'
+                    ? 'Create doctor account'
                     : 'Create patient account'}
-              </button>
-            </form>
-          )}
+            </button>
+          </form>
         </section>
       </div>
     </main>

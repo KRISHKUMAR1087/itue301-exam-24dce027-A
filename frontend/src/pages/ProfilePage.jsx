@@ -29,6 +29,7 @@ export default function ProfilePage() {
   const [editingDoctorMeta, setEditingDoctorMeta] = useState(false);
   const [editSpecialization, setEditSpecialization] = useState('');
   const [editExperience, setEditExperience] = useState('5');
+  const [editConsultationFee, setEditConsultationFee] = useState('500');
   const [savingDoctorMeta, setSavingDoctorMeta] = useState(false);
 
   useEffect(() => {
@@ -52,6 +53,7 @@ export default function ProfilePage() {
           setEditPhone(body.data?.phone || '');
           setEditSpecialization(body.data?.doctorProfile?.specialization || '');
           setEditExperience(String(body.data?.doctorProfile?.experience ?? 5));
+          setEditConsultationFee(String(body.data?.doctorProfile?.consultationFee ?? 500));
         }
       } catch {
         if (active) {
@@ -216,6 +218,7 @@ export default function ProfilePage() {
         body: JSON.stringify({
           specialization: editSpecialization,
           experience: Number(editExperience),
+          consultationFee: Number(editConsultationFee),
         }),
       });
 
@@ -468,6 +471,7 @@ export default function ProfilePage() {
                       onClick={() => {
                         setEditSpecialization(doctorInfo.specialization || '');
                         setEditExperience(String(doctorInfo.experience ?? 5));
+                        setEditConsultationFee(String(doctorInfo.consultationFee ?? 500));
                         setEditingDoctorMeta((prev) => !prev);
                       }}
                     >
@@ -502,6 +506,21 @@ export default function ProfilePage() {
                           className="input-control"
                           value={editExperience}
                           onChange={(e) => setEditExperience(e.target.value)}
+                          required
+                        />
+                      </div>
+                      <div className="field-group">
+                        <label className="field-label" htmlFor="doctor-edit-fee">
+                          Consultation fee (₹100 – ₹5000)
+                        </label>
+                        <input
+                          id="doctor-edit-fee"
+                          type="number"
+                          min={100}
+                          max={5000}
+                          className="input-control"
+                          value={editConsultationFee}
+                          onChange={(e) => setEditConsultationFee(e.target.value)}
                           required
                         />
                       </div>

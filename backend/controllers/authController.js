@@ -62,6 +62,95 @@ exports.register = async (req, res, next) => {
 };
 
 /**
+ * POST /api/v1/auth/register-doctor
+ * Public doctor registration endpoint that provisions both a doctor-role User account
+ * and the matching Doctor clinic profile while keeping /auth/register strictly patient-only.
+ */
+exports.registerDoctor = async (req, res, next) => {
+  try {
+    const {
+      name,
+      email,
+      password,
+      phone,
+      specialization,
+      consultationFee,
+      experience,
+    } = req.body || {};
+
+    if (!password || typeof password !== 'string' || !password.trim()) {
+      return res.status(400).json({
+        success: false,
+        message: 'Validation failed',
+        errors: ['Password is required'],
+      });
+    }
+
+    if (
+      (name !== undefined && typeof name !== 'string') ||
+      (email !== undefined && typeof email !== 'string') ||
+      (phone !== undefined && typeof phone !== 'string') ||
+      (specialization !== undefined && typeof specialization !== 'string')
+    ) {
+      return res.status(400).json({
+        success: false,
+        message: 'Validation failed',
+        errors: ['Invalid field types in request body'],
+      });
+    }
+
+    const parsedFee =
+      consultationFee === undefined || consultationFee === '' ? 500 : Number(consultationFee);
+    const parsedExperience =
+      experience === undefined || experience === '' ? 5 : Number(experience);
+
+    const doctorDoc = new Doctor({
+      name,
+      specialization,
+      consultationFee: parsedFee,
+      experience: parsedExperience,
+      isAvailable: true,
+    });
+    await doctorDoc.validate();
+
+    const hashedPassword = await bcrypt.hash(password, 10);
+
+    const user = await User.create({
+      name,
+      email,
+      password: hashedPassword,
+      ...(phone !== undefined && phone !== '' ? { phone } : {}),
+      role: 'doctor',
+    });
+
+    try {
+      // Align Doctor.name with normalized User.name so /auth/me lookup always matches
+      doctorDoc.name = user.name;
+      await doctorDoc.save();
+    } catch (saveErr) {
+      await User.deleteOne({ _id: user._id });
+      throw saveErr;
+    }
+
+    cache.del('doctors:all');
+
+    return res.status(201).json({
+      success: true,
+      data: {
+        id: user._id,
+        name: user.name,
+        email: user.email,
+        phone: user.phone,
+        role: user.role,
+        doctorProfile: doctorDoc,
+      },
+    });
+  } catch (err) {
+    return next(err);
+  }
+};
+
+/**
  * POST /api/v1/auth/login
  * Verifies credentials and issues a 1-hour JWT containing { id, role }.
  * Returns an identical generic error for both unknown email and wrong password.
@@ -178,55 +267,6 @@ exports.getMe = async (req, res, next) => {
         createdAt: user.createdAt,
         ...(doctorProfile ? { doctorProfile } : {}),
       },
-    });
-  } catch (err) {
-    return next(err);
-  }
-};
-
-/**
- * PATCH /api/v1/auth/password
- * Allows the authenticated user to change their password after verifying the current password.
- */
-exports.changePassword = async (req, res, next) => {
-  try {
-    const { currentPassword, newPassword } = req.body || {};
-
-    if (
-      !currentPassword ||
-      !newPassword ||
-      typeof currentPassword !== 'string' ||
-      typeof newPassword !== 'string' ||
-      newPassword.trim().length < 6
-    ) {
-      return res.status(400).json({
-        success: false,
-        message: 'Current password and a new password (at least 6 characters) are required',
-      });
-    }
-
-    const user = await User.findById(req.user.id).select('+password');
-    if (!user) {
-      return res.status(404).json({
-        success: false,
-        message: 'User not found',
-      });
-    }
-
-    const matches = await bcrypt.compare(currentPassword, user.password);
-    if (!matches) {
-      return res.status(400).json({
-        success: false,
-        message: 'Current password is incorrect',
-      });
-    }
-
-    user.password = await bcrypt.hash(newPassword, 10);
-    await user.save();
-
-    return res.status(200).json({
-      success: true,
-      message: 'Password updated successfully',
     });
   } catch (err) {
     return next(err);

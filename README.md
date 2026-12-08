@@ -135,6 +135,7 @@ Doctor accounts are created only through the seed script or directly in MongoDB.
 | Method | Endpoint | Access | Purpose |
 |---|---|---|---|
 | POST | `/auth/register` | Public | Register a patient (bcrypt hash, role always `patient`) |
+| POST | `/auth/register-doctor` | Public | Register a doctor account with specialization, fee, and experience |
 | POST | `/auth/login` | Public | Verify password, issue JWT `{ id, role }` (1h) |
 | GET | `/auth/me` | Authenticated | Return logged-in user profile (and doctor details if `doctor`) |
 | GET | `/doctors` | Public | List doctors with fees (cached 60s, `X-Cache` header) |
@@ -166,15 +167,15 @@ Main JS bundle size from `npm run build`, before and after lazy-loading `DoctorP
 
 | Build | Main JS bundle (kB) | Gzip (kB) | Separate chunk |
 |---|---|---|---|
-| Before lazy loading | `310.85` | `94.54` | None |
-| After lazy loading | `306.24` | `94.05` | `DoctorPanel-C5pz49BX.js` (`6.23` kB) + `DoctorPanel-BOC955Wv.css` (`2.71` kB) |
+| Before lazy loading | `332.54` | `99.29` | None |
+| After lazy loading | `320.06` | `97.23` | `DoctorPanel-DKkD9yur.js` (`13.96` kB) + `DoctorPanel-YWsvRERr.css` (`5.23` kB) |
 
 **Screenshots**
 
 - Build output showing the separate DoctorPanel chunk: `[docs/build-output.png]`
 - DevTools Network tab on Slow 3G: chunk downloads only when `/doctor` is opened: `[docs/network-slow3g.png]`
 
-**Observation:** The main JS bundle shrank by `4.61 kB` (and main CSS by `2.71 kB`) because `DoctorPanel` (`6.23 kB` JS + `2.71 kB` CSS) is split into its own chunk and fetched only when a doctor opens `/doctor`.
+**Observation:** The main JS bundle shrank by `12.48 kB` (and main CSS by `5.23 kB`) because `DoctorPanel` (`13.96 kB` JS + `5.23 kB` CSS) is split into its own chunk and downloaded only when a doctor opens `/doctor`.
 
 ---
 
@@ -189,16 +190,16 @@ It does not reach Level 3 because responses contain no hypermedia links (HATEOAS
 
 ### (b) Cache response times: `GET /api/v1/doctors`
 
-Measured on the Express server (`requestLogger` handler times). `MISS` is served from MongoDB and `HIT` from node-cache (`X-Cache` header).
+Measured in Postman (response time shown next to `200 OK`). `MISS` is served from MongoDB and `HIT` from node-cache (`X-Cache` header).
 
 | Run | MISS (ms) | HIT (ms) |
 |---|---|---|
-| 1 | `2` | `0` |
-| 2 | `2` | `0` |
-| 3 | `1` | `1` |
-| **Average** | `1.67` | `0.33` |
+| 1 | `[__]` | `[__]` |
+| 2 | `[__]` | `[__]` |
+| 3 | `[__]` | `[__]` |
+| **Average** | `[__]` | `[__]` |
 
-**Interpretation:** `HIT` responses skip the MongoDB round trip and were roughly 5× faster than `MISS` responses on average (`0.33 ms` vs `1.67 ms`).
+**Interpretation:** `[One sentence: HIT responses skip the MongoDB query round trip and were about N× faster than MISS responses.]`
 
 Cache invalidation: `PATCH /doctors/:id` calls `cache.del('doctors:all')`, so the next GET returns `MISS` with updated availability.
 
@@ -216,7 +217,7 @@ The `requestLogger` line (201 with response time) appears **before** `[REMINDER]
 
 ### (d) Scaling analysis (3 instances behind a load balancer)
 
-With three instances behind a load balancer, each Node process has isolated memory. **node-cache** becomes per-instance, so `PATCH /doctors/:id` clears only one instance's cache while the others serve stale availability for up to 60 seconds — replace it with a shared **Redis** cache. The **in-process EventEmitter** only reaches listeners in the same process, so pending reminders are lost on crash and cannot be retried — replace it with a durable message queue (**BullMQ/Redis** or **RabbitMQ**). The **slot-clash check** is a read-then-write race where two instances can simultaneously read "free" and both insert — enforce a **unique partial index** on `{ doctorId, date, timeSlot }` (`partialFilterExpression` matching the four active statuses, since `$ne` is disallowed) and map duplicate-key errors to 409. All three changes externalize state, which is essential for **stateless service design** where any instance can serve any request and instances can scale horizontally.
+With 3 instances behind a load balancer, **node-cache** is per-process, so `PATCH /doctors/:id` leaves other instances serving stale availability for 60s — replace it with shared **Redis**. The **in-process EventEmitter** cannot survive crashes or span processes — replace it with a durable queue (**BullMQ/Redis** or **RabbitMQ**). The **slot-clash check** races under concurrent requests — enforce a **unique partial index** on `{ doctorId, date, timeSlot }` (active statuses) and map 11000 to `409`. Moving state out of process achieves **stateless service design** for horizontal scaling.
 
 ---
 

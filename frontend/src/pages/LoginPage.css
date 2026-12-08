@@ -186,19 +186,10 @@
   color: var(--navy);
 }
 
-.doctor-signup-notice {
-  padding: 18px;
-  border-radius: 14px;
-  background-color: var(--bg);
-  display: flex;
-  flex-direction: column;
-  gap: 14px;
-}
-
-.doctor-signup-notice p {
-  margin: 0;
-  font-size: 14px;
-  color: var(--text);
+.doctor-signup-row {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 10px;
 }
 
 .login-submit {

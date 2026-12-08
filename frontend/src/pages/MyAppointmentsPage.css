@@ -10,19 +10,34 @@
 .filter-controls {
   display: flex;
   align-items: center;
-  gap: 12px;
+  gap: 10px;
   flex-wrap: wrap;
+  flex: 1 1 auto;
 }
 
-.filter-select {
+.filter-controls .filter-select {
   width: auto;
-  min-width: 170px;
+  min-width: 150px;
+  flex: 0 1 175px;
+}
+
+.filter-controls input[type='search'].filter-select {
+  border-radius: 999px;
+  padding: 0 16px;
+  min-width: 210px;
+  flex: 1 1 220px;
+  max-width: 280px;
 }
 
 .filter-count {
   font-size: 13px;
   font-weight: 500;
   color: var(--muted);
+  white-space: nowrap;
+}
+
+.reschedule-card {
+  margin-bottom: 20px;
 }
 
 .appointments-grid {
@@ -63,8 +78,11 @@
 
 @media (max-width: 560px) {
   .filter-controls,
-  .filter-select {
+  .filter-controls .filter-select,
+  .filter-controls input[type='search'].filter-select {
     width: 100%;
+    max-width: none;
     min-width: 0;
+    flex: 1 1 100%;
   }
 }

@@ -33,6 +33,58 @@ export default function BookAppointmentPage() {
   const [submitting, setSubmitting] = useState(false);
   const [bookingResult, setBookingResult] = useState(null);
 
+  const docQuery = doctorSearch.trim().toLowerCase();
+  const filteredDoctors = doctors.filter(
+    (doc) =>
+      !docQuery ||
+      String(doc.name || '').toLowerCase().includes(docQuery) ||
+      String(doc.specialization || '').toLowerCase().includes(docQuery)
+  );
+
+  // CRITICAL: Derived during render from doctor + visitType — NEVER stored in useState/useEffect.
+  // Declared before callbacks/effects that read offeredSlots to avoid a TDZ ReferenceError.
+  const selectedDoctor = doctors.find((d) => d._id === doctorId);
+  const offeredSlots = useMemo(
+    () =>
+      selectedDoctor
+        ? Array.isArray(selectedDoctor.availableSlots)
+          ? selectedDoctor.availableSlots
+          : SLOTS
+        : SLOTS,
+    [selectedDoctor]
+  );
+  const offeredDays = useMemo(
+    () =>
+      selectedDoctor
+        ? Array.isArray(selectedDoctor.availableDays)
+          ? selectedDoctor.availableDays
+          : DEFAULT_AVAILABLE_DAYS
+        : WEEK_DAYS.map((d) => d.id),
+    [selectedDoctor]
+  );
+
+  const selectedDayOfWeek = date ? new Date(`${date}T00:00:00.000Z`).getUTCDay() : null;
+  const isSelectedDayOpen =
+    !selectedDoctor || selectedDayOfWeek === null || offeredDays.includes(selectedDayOfWeek);
+  const isDateBlocked =
+    Boolean(selectedDoctor) &&
+    Boolean(date) &&
+    Array.isArray(selectedDoctor.blockedDates) &&
+    selectedDoctor.blockedDates.includes(date);
+  const selectedDayLabel =
+    selectedDayOfWeek !== null
+      ? WEEK_DAYS.find((d) => d.id === selectedDayOfWeek)?.label || ''
+      : '';
+
+  const payable = selectedDoctor
+    ? calculateFee(selectedDoctor.consultationFee, visitType)
+    : 0;
+
+  const allSlotsBooked =
+    Boolean(doctorId) &&
+    offeredSlots.length > 0 &&
+    offeredSlots.every((slot) => bookedSlots.includes(slot));
+
   const refreshDoctors = useCallback(async ({ showSpinner = false } = {}) => {
     if (showSpinner) setDoctorsLoading(true);
     try {
@@ -135,57 +187,6 @@ export default function BookAppointmentPage() {
       document.removeEventListener('visibilitychange', handleVisibilityOrFocus);
     };
   }, [refreshDoctors, refreshBookedSlots, doctorId, date]);
-
-  const docQuery = doctorSearch.trim().toLowerCase();
-  const filteredDoctors = doctors.filter(
-    (doc) =>
-      !docQuery ||
-      String(doc.name || '').toLowerCase().includes(docQuery) ||
-      String(doc.specialization || '').toLowerCase().includes(docQuery)
-  );
-
-  // CRITICAL: Derived during render from doctor + visitType — NEVER stored in useState/useEffect
-  const selectedDoctor = doctors.find((d) => d._id === doctorId);
-  const offeredSlots = useMemo(
-    () =>
-      selectedDoctor
-        ? Array.isArray(selectedDoctor.availableSlots)
-          ? selectedDoctor.availableSlots
-          : SLOTS
-        : SLOTS,
-    [selectedDoctor]
-  );
-  const offeredDays = useMemo(
-    () =>
-      selectedDoctor
-        ? Array.isArray(selectedDoctor.availableDays)
-          ? selectedDoctor.availableDays
-          : DEFAULT_AVAILABLE_DAYS
-        : WEEK_DAYS.map((d) => d.id),
-    [selectedDoctor]
-  );
-
-  const selectedDayOfWeek = date ? new Date(`${date}T00:00:00.000Z`).getUTCDay() : null;
-  const isSelectedDayOpen =
-    !selectedDoctor || selectedDayOfWeek === null || offeredDays.includes(selectedDayOfWeek);
-  const isDateBlocked =
-    Boolean(selectedDoctor) &&
-    Boolean(date) &&
-    Array.isArray(selectedDoctor.blockedDates) &&
-    selectedDoctor.blockedDates.includes(date);
-  const selectedDayLabel =
-    selectedDayOfWeek !== null
-      ? WEEK_DAYS.find((d) => d.id === selectedDayOfWeek)?.label || ''
-      : '';
-
-  const payable = selectedDoctor
-    ? calculateFee(selectedDoctor.consultationFee, visitType)
-    : 0;
-
-  const allSlotsBooked =
-    Boolean(doctorId) &&
-    offeredSlots.length > 0 &&
-    offeredSlots.every((slot) => bookedSlots.includes(slot));
 
   const handleSubmit = async (e) => {
     e.preventDefault();
